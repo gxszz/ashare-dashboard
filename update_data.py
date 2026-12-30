@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Fetch daily A-share short-term sentiment data via akshare and update data.json.
 
-v2 Features:
-1. 0-100 情绪温度计评分（量能 / 涨跌停比 / 封板率 / 连板晋级率 / 高度）
-2. 连板天梯（4板+ / 3板 / 2板）
-3. 机构龙虎榜净买入 / 净卖出 Top 5
-4. 可选大模型 API 盘后催化总结（通过环境变量 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL，兼容 OpenAI 格式；未配置时自动降级为规则文本）
+v3 Features:
+1. 真情绪领先指标：昨日涨停股今日平均溢价率、昨日炸板股今日平均涨跌幅、昨日高标今日核按钮数
+2. 自动重试 + 优雅降级（防止海外 GitHub Actions 节点访问国内接口偶发超时）
+3. AI 升级为「明日竞价剧本推演」（高开 / 平开 / 低开三套应对剧本，通过 LLM_API_KEY 可选启用）
+4. 0-100 情绪温度计 + 连板天梯 + 机构龙虎榜 Top 5
 """
 
 from __future__ import annotations
@@ -14,7 +14,9 @@ import datetime as dt
 import json
 import os
 import sys
+import time
 from pathlib import Path
+from typing import Callable, TypeVar
 
 import akshare as ak
 import pandas as pd
@@ -22,6 +24,22 @@ import requests
 
 DATA_FILE = Path(__file__).parent / "data.json"
 MAX_DAYS = 30
+T = TypeVar("T")
+
+
+def retry_call(fn: Callable[[], T], name: str, attempts: int = 3, delay: float = 2.0, default: T | None = None) -> T | None:
+    """Retry transient network/API errors with exponential backoff."""
+    last_err = None
+    for i in range(1, attempts + 1):
+        try:
+            return fn()
+        except Exception as e:
+            last_err = e
+            print(f"[WARN] {name} attempt {i}/{attempts} failed: {e}")
+            if i < attempts:
+                time.sleep(delay * i)
+    print(f"[ERROR] {name} exhausted retries: {last_err}")
+    return default
 
 
 def beijing_today() -> dt.date:
@@ -54,10 +72,15 @@ def clamp(v: float, lo: float, hi: float) -> float:
 
 
 def compute_sentiment_score(
-    turnover_wan: float, zt_count: int, dt_count: int, seal_rate: float, promo_rate: float, max_lb: int
+    turnover_wan: float,
+    zt_count: int,
+    dt_count: int,
+    seal_rate: float,
+    promo_rate: float,
+    max_lb: int,
+    prev_zt_prem: float | None = None,
 ) -> dict:
-    """Transparent 0-100 short-term sentiment thermometer score."""
-    # 量能 0-20
+    """0-100 sentiment score incorporating leading indicator (prev_zt_prem) when available."""
     if turnover_wan <= 0:
         s_vol = 8.0
     elif turnover_wan < 1.1:
@@ -67,16 +90,19 @@ def compute_sentiment_score(
     else:
         s_vol = 20.0
 
-    # 涨跌停比 0-25
     s_ratio = (zt_count / max(1, zt_count + dt_count)) * 25.0
-    # 封板率 0-20
     s_seal = clamp((seal_rate - 40.0) / 50.0 * 20.0, 0.0, 20.0)
-    # 晋级率 0-20
     s_promo = clamp(promo_rate / 60.0 * 20.0, 0.0, 20.0)
-    # 最高连板高度 0-15
     s_height = clamp((max_lb - 1) / 5.0 * 15.0, 0.0, 15.0)
 
-    total = int(round(clamp(s_vol + s_ratio + s_seal + s_promo + s_height, 0.0, 100.0)))
+    raw_total = s_vol + s_ratio + s_seal + s_promo + s_height
+
+    # Optional bonus/penalty from yesterday limit-up premium (-6 ~ +6)
+    prem_adj = 0.0
+    if isinstance(prev_zt_prem, (int, float)):
+        prem_adj = clamp(prev_zt_prem * 1.5, -6.0, 6.0)
+
+    total = int(round(clamp(raw_total + prem_adj, 0.0, 100.0)))
     if total >= 70:
         label, tone = "偏热 / 强修复", "red"
     elif total >= 50:
@@ -84,18 +110,14 @@ def compute_sentiment_score(
     else:
         label, tone = "偏冷 / 冰点防守", "green"
 
-    return {
-        "score": total,
-        "label": label,
-        "tone": tone,
-        "breakdown": [
-            {"name": "量能", "score": round(s_vol, 1), "max": 20},
-            {"name": "涨跌停比", "score": round(s_ratio, 1), "max": 25},
-            {"name": "封板率", "score": round(s_seal, 1), "max": 20},
-            {"name": "晋级率", "score": round(s_promo, 1), "max": 20},
-            {"name": "高度", "score": round(s_height, 1), "max": 15},
-        ],
-    }
+    breakdown = [
+        {"name": "量能", "score": round(s_vol, 1), "max": 20},
+        {"name": "涨跌停比", "score": round(s_ratio, 1), "max": 25},
+        {"name": "封板率", "score": round(s_seal, 1), "max": 20},
+        {"name": "晋级率", "score": round(s_promo, 1), "max": 20},
+        {"name": "高度", "score": round(s_height, 1), "max": 15},
+    ]
+    return {"score": total, "label": label, "tone": tone, "breakdown": breakdown, "prem_adj": round(prem_adj, 1)}
 
 
 def load_existing() -> dict:
@@ -115,7 +137,9 @@ def fetch_indices() -> tuple[list[dict], float]:
         ("sz399006", "创业板指"),
         ("sh000688", "科创50"),
     ]
-    df = ak.stock_zh_index_spot_em(symbol="沪深重要指数")
+    df = retry_call(lambda: ak.stock_zh_index_spot_em(symbol="沪深重要指数"), "fetch_indices")
+    if df is None or df.empty:
+        return [], 0.0
     cards = []
     turnover_sum = 0.0
     for code, name in targets:
@@ -134,18 +158,56 @@ def fetch_indices() -> tuple[list[dict], float]:
     return cards, turnover_sum
 
 
-def fetch_breadth() -> tuple[int, int]:
-    try:
-        df = ak.stock_zh_a_spot_em()
-        pct = pd.to_numeric(df["涨跌幅"], errors="coerce")
-        return int((pct > 0).sum()), int((pct < 0).sum())
-    except Exception as e:
-        print(f"[WARN] fetch_breadth failed: {e}")
-        return 0, 0
+def fetch_spot_df() -> pd.DataFrame | None:
+    return retry_call(lambda: ak.stock_zh_a_spot_em(), "fetch_spot_df")
+
+
+def fetch_leading_indicators(prev_ymd: str | None, spot_df: pd.DataFrame | None) -> dict:
+    """Compute yesterday limit-up premium, yesterday broken-limit avg return, and high-board nuke count."""
+    out = {"prev_zt_prem": None, "prev_zb_chg": None, "prev_high_nuke": None, "prev_date": prev_ymd}
+    if not prev_ymd or spot_df is None or spot_df.empty:
+        return out
+
+    code_to_pct = {}
+    if "代码" in spot_df.columns and "涨跌幅" in spot_df.columns:
+        for _, r in spot_df[["代码", "涨跌幅"]].iterrows():
+            code_to_pct[str(r["代码"]).zfill(6)] = safe_float(r["涨跌幅"], default=float("nan"))
+
+    # Yesterday limit-up pool -> today's average return & high-board nukes
+    prev_zt = retry_call(lambda: ak.stock_zt_pool_em(date=prev_ymd), f"prev_zt_{prev_ymd}")
+    if prev_zt is not None and not prev_zt.empty:
+        rets = []
+        nukes = 0
+        lb_col = "连板数" if "连板数" in prev_zt.columns else None
+        for _, r in prev_zt.iterrows():
+            c = str(r.get("代码", "")).zfill(6)
+            pct = code_to_pct.get(c)
+            if pct is None or pd.isna(pct):
+                continue
+            rets.append(pct)
+            if lb_col and safe_float(r.get(lb_col), 1) >= 2 and pct <= -7.0:
+                nukes += 1
+        if rets:
+            out["prev_zt_prem"] = round(sum(rets) / len(rets), 2)
+        out["prev_high_nuke"] = int(nukes)
+
+    # Yesterday broken limit-up pool -> today's average return
+    prev_zb = retry_call(lambda: ak.stock_zt_pool_zbgc_em(date=prev_ymd), f"prev_zb_{prev_ymd}")
+    if prev_zb is not None and not prev_zb.empty:
+        zb_rets = []
+        for _, r in prev_zb.iterrows():
+            c = str(r.get("代码", "")).zfill(6)
+            pct = code_to_pct.get(c)
+            if pct is None or pd.isna(pct):
+                continue
+            zb_rets.append(pct)
+        if zb_rets:
+            out["prev_zb_chg"] = round(sum(zb_rets) / len(zb_rets), 2)
+
+    return out
 
 
 def build_ladder(zt_clean: pd.DataFrame) -> list[dict]:
-    """Group consecutive-board stocks into 4板+ / 3板 / 2板 tiers."""
     if "连板数" not in zt_clean.columns or zt_clean.empty:
         return []
     df = zt_clean.copy()
@@ -176,33 +238,26 @@ def build_ladder(zt_clean: pd.DataFrame) -> list[dict]:
 
 
 def fetch_lhb_inst(ymd: str) -> dict:
-    """Fetch top 5 institutional net buy and net sell stocks."""
     result = {"buy": [], "sell": [], "net_total_wan": None}
+    df = retry_call(lambda: ak.stock_lhb_jgmmtj_em(start_date=ymd, end_date=ymd), "fetch_lhb_inst")
+    if df is None or df.empty:
+        return result
     try:
-        df = ak.stock_lhb_jgmmtj_em(start_date=ymd, end_date=ymd)
-        if df is None or df.empty:
-            return result
         net_col = next((c for c in df.columns if "净买额" in c or "净买入" in c), None)
         if not net_col:
             return result
         df["_net"] = pd.to_numeric(df[net_col], errors="coerce").fillna(0.0)
-        # 单位转换：东方财富该接口一般为元，转万元
         max_abs = df["_net"].abs().max()
         scale = 1e4 if max_abs > 1e6 else 1.0
         df["_net_wan"] = df["_net"] / scale
-
-        # 按代码聚合
         name_col = "名称" if "名称" in df.columns else None
         code_col = "代码" if "代码" in df.columns else None
         if not code_col or not name_col:
             return result
-
         agg = df.groupby([code_col, name_col], as_index=False)["_net_wan"].sum()
         result["net_total_wan"] = round(float(agg["_net_wan"].sum()), 1)
-
         buys = agg[agg["_net_wan"] > 0].sort_values("_net_wan", ascending=False).head(5)
         sells = agg[agg["_net_wan"] < 0].sort_values("_net_wan", ascending=True).head(5)
-
         result["buy"] = [
             {"code": str(r[code_col]).zfill(6), "name": str(r[name_col]), "net_wan": round(float(r["_net_wan"]), 1)}
             for _, r in buys.iterrows()
@@ -212,26 +267,44 @@ def fetch_lhb_inst(ymd: str) -> dict:
             for _, r in sells.iterrows()
         ]
     except Exception as e:
-        print(f"[WARN] fetch_lhb_inst failed: {e}")
+        print(f"[WARN] fetch_lhb_inst parse failed: {e}")
     return result
 
 
 def fetch_recent_news_text() -> str:
-    """Pull brief Cailianshe telegraph headlines for optional LLM catalyst summary."""
-    try:
-        df = ak.stock_info_global_cls(symbol="全部")
-        if df is None or df.empty:
-            return ""
-        col = "内容" if "内容" in df.columns else df.columns[-1]
-        lines = [str(x)[:140] for x in df[col].head(20).tolist()]
-        return "\n".join(f"- {l}" for l in lines if l.strip())
-    except Exception as e:
-        print(f"[WARN] fetch_recent_news_text failed: {e}")
+    df = retry_call(lambda: ak.stock_info_global_cls(symbol="全部"), "fetch_news")
+    if df is None or df.empty:
         return ""
+    col = "内容" if "内容" in df.columns else df.columns[-1]
+    lines = [str(x)[:140] for x in df[col].head(20).tolist()]
+    return "\n".join(f"- {l}" for l in lines if l.strip())
 
 
-def summarize_with_llm(date_str: str, sectors: list[dict], sentiment: dict, news_text: str) -> dict | None:
-    """Optional OpenAI-compatible LLM catalyst summary (requires LLM_API_KEY)."""
+def default_scenarios(pos_tone: str, anchor_name: str) -> list[dict]:
+    """Rule-based next-day auction scenarios when LLM_API_KEY is not configured."""
+    if pos_tone == "green":
+        return [
+            {"case": "强修复（高开）", "plan": "跌停骤降至 15 家内且主线放量共振时，只观察不急追，等 9:45 确认。"},
+            {"case": "震荡（平开）", "plan": "存量博弈继续磨底，保持空仓挂 1 天期国债逆回购。"},
+            {"case": "续杀（低开）", "plan": "高标补跌核按钮延续，全程观望绝不伸手抄底。"},
+        ]
+    return [
+        {"case": "高开 2%–5%", "plan": f"{anchor_name} 若放量且板块不闷杀，9:45 前稳站分时均线可半仓试错。"},
+        {"case": "平开 / 小低开", "plan": "弱于预期，不急于接刀，看能否快速弱转强翻红；不强直接放弃。"},
+        {"case": "高开 >7% 或大低开", "plan": "一致顶易炸板、大低开说明资金放弃，两种极端均放弃出手，守空仓。"},
+    ]
+
+
+def summarize_with_llm(
+    date_str: str,
+    sectors: list[dict],
+    sentiment: dict,
+    leading: dict,
+    lhb_inst: dict,
+    anchor_name: str,
+    news_text: str,
+) -> dict | None:
+    """Optional OpenAI-compatible LLM catalyst + next-day auction scenario deduction."""
     api_key = os.environ.get("LLM_API_KEY", "").strip()
     if not api_key:
         return None
@@ -239,13 +312,24 @@ def summarize_with_llm(date_str: str, sectors: list[dict], sentiment: dict, news
     model = os.environ.get("LLM_MODEL", "deepseek-chat").strip() or "deepseek-chat"
 
     sector_names = [s["name"] for s in sectors]
+    inst_buy_names = [f"{x['name']}({x['code']})" for x in (lhb_inst.get("buy") or [])[:3]]
+    inst_sell_names = [f"{x['name']}({x['code']})" for x in (lhb_inst.get("sell") or [])[:3]]
+
     prompt = (
-        f"你是A股短线复盘助手。今天是 {date_str}，情绪评分 {sentiment['score']}/100（{sentiment['label']}）。\n"
-        f"当日涨停居前板块：{', '.join(sector_names)}。\n"
-        f"近期财联社快讯摘录：\n{news_text or '暂无快讯'}\n\n"
-        "请只返回严格 JSON（不要 markdown 代码块），格式如下：\n"
-        '{"verdict": "一句话总结当日市场情绪与核心矛盾（40字内）", '
-        '"catalysts": {"板块名": "一句话说明盘后催化原因（35字内，若快讯无提及则填存量资金轮动观察）"}}'
+        f"你是A股短线复盘与纪律交易助手。今天是 {date_str}，情绪评分 {sentiment['score']}/100（{sentiment['label']}）。\n"
+        f"领先指标：昨日涨停平均溢价 {leading.get('prev_zt_prem')}%、昨日炸板平均涨跌 {leading.get('prev_zb_chg')}%、昨日高标核按钮 {leading.get('prev_high_nuke')} 只。\n"
+        f"涨停居前板块：{', '.join(sector_names)}。\n"
+        f"机构龙虎榜净买前三：{', '.join(inst_buy_names) or '无'}；净卖前三：{', '.join(inst_sell_names) or '无'}。\n"
+        f"次日首要观察锚点：{anchor_name}。\n"
+        f"近期财联社快讯：\n{news_text or '暂无快讯'}\n\n"
+        "请只返回严格 JSON（不要 markdown 代码块），遵循“不做一进二、只做趋势或高位分歧转一致、硬止损 -3%~-4%”原则：\n"
+        '{"verdict": "一句话总结当日市场情绪与核心矛盾（45字内）", '
+        '"catalysts": {"板块名": "一句话催化原因（35字内）"}, '
+        '"scenarios": ['
+        '{"case": "高开 2%–5%", "plan": "具体应对（35字内）"}, '
+        '{"case": "平开 / 震荡", "plan": "具体应对（35字内）"}, '
+        '{"case": "低开 / 极端高开", "plan": "具体应对（35字内）"}'
+        ']}'
     )
     try:
         resp = requests.post(
@@ -254,20 +338,20 @@ def summarize_with_llm(date_str: str, sectors: list[dict], sentiment: dict, news
             json={
                 "model": model,
                 "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.2,
-                "max_tokens": 400,
+                "temperature": 0.25,
+                "max_tokens": 550,
             },
-            timeout=25,
+            timeout=30,
         )
         resp.raise_for_status()
         content = resp.json()["choices"][0]["message"]["content"].strip()
         if content.startswith("```"):
             content = content.strip("`").replace("json\n", "", 1).strip()
         parsed = json.loads(content)
-        print("[OK] LLM catalyst summary generated.")
+        print("[OK] LLM catalyst + scenarios generated.")
         return parsed
     except Exception as e:
-        print(f"[WARN] LLM summary failed (gracefully falling back to rule mode): {e}")
+        print(f"[WARN] LLM summary failed (falling back to rule mode): {e}")
         return None
 
 
@@ -275,7 +359,7 @@ def build_entry(target_date: dt.date, existing_daily: dict) -> dict | None:
     date_str = target_date.strftime("%Y-%m-%d")
     ymd = target_date.strftime("%Y%m%d")
 
-    zt_df = ak.stock_zt_pool_em(date=ymd)
+    zt_df = retry_call(lambda: ak.stock_zt_pool_em(date=ymd), f"zt_pool_{ymd}")
     if zt_df is None or zt_df.empty:
         print(f"[INFO] No limit-up data for {date_str}.")
         return None
@@ -286,19 +370,10 @@ def build_entry(target_date: dt.date, existing_daily: dict) -> dict | None:
         zt_clean = zt_df.copy()
 
     zt_count = len(zt_clean)
-
-    try:
-        zb_df = ak.stock_zt_pool_zbgc_em(date=ymd)
-        zb_count = len(zb_df) if zb_df is not None else 0
-    except Exception:
-        zb_count = 0
-
-    try:
-        dt_df = ak.stock_zt_pool_dtgc_em(date=ymd)
-        dt_count = len(dt_df) if dt_df is not None else 0
-    except Exception:
-        dt_count = 0
-
+    zb_df = retry_call(lambda: ak.stock_zt_pool_zbgc_em(date=ymd), f"zb_pool_{ymd}")
+    zb_count = len(zb_df) if zb_df is not None else 0
+    dt_df = retry_call(lambda: ak.stock_zt_pool_dtgc_em(date=ymd), f"dt_pool_{ymd}")
+    dt_count = len(dt_df) if dt_df is not None else 0
     seal_rate = round((zt_count / (zt_count + zb_count)) * 100, 1) if (zt_count + zb_count) > 0 else 0.0
 
     lb_col = "连板数" if "连板数" in zt_clean.columns else None
@@ -307,12 +382,10 @@ def build_entry(target_date: dt.date, existing_daily: dict) -> dict | None:
     lb_count = len(lb_df)
 
     prior_dates = sorted([k for k in existing_daily.keys() if k < date_str])
-    prev_lb_total = 0
-    prev_turnover_wan = None
-    if prior_dates:
-        prev = existing_daily[prior_dates[-1]]
-        prev_lb_total = int(prev.get("raw", {}).get("lb_count", 0))
-        prev_turnover_wan = prev.get("raw", {}).get("turnover_wan")
+    prev_date_key = prior_dates[-1] if prior_dates else None
+    prev_ymd = prev_date_key.replace("-", "") if prev_date_key else None
+    prev_lb_total = int(existing_daily[prev_date_key].get("raw", {}).get("lb_count", 0)) if prev_date_key else 0
+    prev_turnover_wan = existing_daily[prev_date_key].get("raw", {}).get("turnover_wan") if prev_date_key else None
 
     if prev_lb_total > 0 and lb_col:
         promoted = len(zt_clean[pd.to_numeric(zt_clean[lb_col], errors="coerce") >= 3])
@@ -325,12 +398,7 @@ def build_entry(target_date: dt.date, existing_daily: dict) -> dict | None:
         top_row = zt_clean.sort_values(by=lb_col, ascending=False).iloc[0]
         top_name = f"{top_row.get('名称', '--')} ({max_lb}连板)"
 
-    try:
-        indices, turnover_yi = fetch_indices()
-    except Exception as e:
-        print(f"[WARN] fetch_indices failed: {e}")
-        indices, turnover_yi = [], 0.0
-
+    indices, turnover_yi = fetch_indices()
     turnover_wan = round(turnover_yi / 10000, 3) if turnover_yi > 0 else 0.0
     if prev_turnover_wan and turnover_wan > 0:
         diff_yi = round((turnover_wan - prev_turnover_wan) * 10000)
@@ -338,11 +406,20 @@ def build_entry(target_date: dt.date, existing_daily: dict) -> dict | None:
     else:
         vol_sub = "沪深两市成交额"
 
-    up_cnt, down_cnt = fetch_breadth()
+    spot_df = fetch_spot_df()
+    up_cnt, down_cnt = 0, 0
+    if spot_df is not None and not spot_df.empty and "涨跌幅" in spot_df.columns:
+        pct_s = pd.to_numeric(spot_df["涨跌幅"], errors="coerce")
+        up_cnt = int((pct_s > 0).sum())
+        down_cnt = int((pct_s < 0).sum())
     total_cnt = up_cnt + down_cnt
     up_pct = round((up_cnt / total_cnt) * 100, 1) if total_cnt > 0 else 0.0
 
-    sentiment = compute_sentiment_score(turnover_wan, zt_count, dt_count, seal_rate, promo_rate, max_lb)
+    # v3 Leading indicators
+    leading = fetch_leading_indicators(prev_ymd, spot_df)
+    sentiment = compute_sentiment_score(
+        turnover_wan, zt_count, dt_count, seal_rate, promo_rate, max_lb, leading.get("prev_zt_prem")
+    )
     ladder = build_ladder(zt_clean)
     lhb_inst = fetch_lhb_inst(ymd)
 
@@ -407,21 +484,6 @@ def build_entry(target_date: dt.date, existing_daily: dict) -> dict | None:
                 "stocks": stocks,
             })
 
-    # Optional LLM catalyst summary
-    llm_enabled = False
-    llm_res = None
-    if os.environ.get("LLM_API_KEY", "").strip():
-        news_text = fetch_recent_news_text()
-        llm_res = summarize_with_llm(date_str, sectors, sentiment, news_text)
-        if llm_res:
-            llm_enabled = True
-            cat_map = llm_res.get("catalysts", {}) if isinstance(llm_res, dict) else {}
-            for sec in sectors:
-                for k, v in cat_map.items():
-                    if k in sec["name"] or sec["name"].split("（")[0] in k:
-                        sec["catalyst"] = f"AI催化：{v}"
-                        break
-
     candidates = zt_clean[
         zt_clean.apply(lambda r: is_main_board_10cm(r.get("代码", ""), r.get("名称", "")), axis=1)
     ].copy()
@@ -473,6 +535,26 @@ def build_entry(target_date: dt.date, existing_daily: dict) -> dict | None:
                     "abort": "跌破 5日线超 1.5% 且 14:40 收不回，或全天弱势横盘",
                 })
 
+    primary_anchor_name = anchors[0]["name"] if anchors else top_name
+    scenarios = default_scenarios(pos_tone, primary_anchor_name)
+
+    # Optional LLM catalyst + scenario deduction
+    llm_enabled = False
+    llm_res = None
+    if os.environ.get("LLM_API_KEY", "").strip():
+        news_text = fetch_recent_news_text()
+        llm_res = summarize_with_llm(date_str, sectors, sentiment, leading, lhb_inst, primary_anchor_name, news_text)
+        if llm_res:
+            llm_enabled = True
+            cat_map = llm_res.get("catalysts", {}) if isinstance(llm_res, dict) else {}
+            for sec in sectors:
+                for k, v in cat_map.items():
+                    if k in sec["name"] or sec["name"].split("（")[0] in k:
+                        sec["catalyst"] = f"AI催化：{v}"
+                        break
+            if isinstance(llm_res.get("scenarios"), list) and len(llm_res["scenarios"]) >= 2:
+                scenarios = llm_res["scenarios"][:3]
+
     next_d = target_date + dt.timedelta(days=3 if target_date.weekday() == 4 else 1)
     verdict = (
         llm_res.get("verdict")
@@ -490,6 +572,7 @@ def build_entry(target_date: dt.date, existing_daily: dict) -> dict | None:
         "cycle": cycle,
         "cycleTone": cycle_tone,
         "sentiment": sentiment,
+        "leading": leading,
         "ai_mode": llm_enabled,
         "indices": indices,
         "kpis": [
@@ -510,6 +593,7 @@ def build_entry(target_date: dt.date, existing_daily: dict) -> dict | None:
             "posTone": pos_tone,
             "reason": reason,
             "anchors": anchors,
+            "scenarios": scenarios,
             "checklist": [
                 "主线板块早盘竞价前排无批量大低开闷杀",
                 "目标锚点竞价高开 2%–5% 且明显放量（趋势锚点看均线回踩承接）",
@@ -533,7 +617,7 @@ def main() -> int:
     daily = data.get("daily", {})
 
     target = beijing_today()
-    print(f"[INFO] Running update v2 for {target.isoformat()} (Beijing time)...")
+    print(f"[INFO] Running update v3 for {target.isoformat()} (Beijing time)...")
 
     if target.weekday() >= 5:
         print("[INFO] Weekend detected. Skipping.")
@@ -555,7 +639,7 @@ def main() -> int:
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
 
-    print(f"[OK] Updated data.json with {target.isoformat()} (score={entry['sentiment']['score']}, llm={entry['ai_mode']}).")
+    print(f"[OK] Updated data.json v3 with {target.isoformat()} (score={entry['sentiment']['score']}, llm={entry['ai_mode']}).")
     return 0
 
 

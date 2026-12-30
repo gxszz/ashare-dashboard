@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>A股短线复盘与单吊决策看板</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -19,290 +19,342 @@
     };
   </script>
   <style>
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
-    .tab-btn.active { background-color: #0f172a; color: #ffffff; }
-    .dark .tab-btn.active { background-color: #e2e8f0; color: #0f172a; }
-    .card-surface { transition: transform 0.15s ease, box-shadow 0.15s ease; }
-    .card-surface:hover { box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.1); }
-    .dark .card-surface:hover { box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.45); }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .tab-btn.active { background-color: #0f172a; color: #ffffff; }
+    .dark .tab-btn.active { background-color: #f1f5f9; color: #0f172a; }
+
+    .mob-tab-btn.active { color: #dc2626; }
+    .dark .mob-tab-btn.active { color: #f87171; }
+
+    .soft-card {
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -6px rgba(15, 23, 42, 0.06);
+      transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .dark .soft-card {
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 20px -8px rgba(0, 0, 0, 0.55);
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+    }
+    .dark .skeleton {
+      background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+      background-size: 200% 100%;
+    }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors pb-24 sm:pb-8">
 
-  <!-- Header -->
-  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
+    <div class="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-red-600 text-white font-bold flex items-center justify-center shrink-0 text-sm tracking-tight">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 to-rose-700 text-white font-bold flex items-center justify-center shrink-0 text-xs shadow-sm">
           A股
         </div>
         <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">短线复盘与单吊决策看板</h1>
-          <p id="header-subtitle" class="text-xs text-slate-500 dark:text-slate-400 truncate">复盘日：2026-12-24（周四） · 10cm 主板单吊模式</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">短线复盘决策台</h1>
+            <span id="live-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="数据状态"></span>
+          </div>
+          <p id="header-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate tnum">正在读取最新复盘数据…</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-        <select id="date-select" aria-label="选择复盘日期" class="text-xs sm:text-sm font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-red-500">
-          <option value="2026-12-24">2026-12-24（周四）</option>
-          <option value="2026-12-23">2026-12-23（周三）</option>
-          <option value="2026-12-22">2026-12-22（周二）</option>
-          <option value="2026-12-21">2026-12-21（周一）</option>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Desktop Tabs -->
+        <nav class="hidden sm:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mr-1" aria-label="桌面端导航">
+          <button type="button" data-tab="briefing" class="tab-btn active px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition">复盘看板</button>
+          <button type="button" data-tab="trends" class="tab-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition">情绪趋势</button>
+          <button type="button" data-tab="calc" class="tab-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition">止损计算</button>
+        </nav>
+
+        <select id="date-select" aria-label="选择复盘日期" class="tnum text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-transparent hover:border-slate-300 dark:hover:border-slate-700 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-red-500">
+          <option value="">加载中</option>
         </select>
 
-        <button id="theme-toggle" type="button" class="text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition font-medium shrink-0">
+        <button id="theme-toggle" type="button" aria-label="切换深浅色" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition font-semibold">
           深色
         </button>
       </div>
     </div>
-
-    <!-- Navigation Tabs -->
-    <div class="max-w-6xl mx-auto px-4 pb-2.5">
-      <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="看板视图切换">
-        <button type="button" data-tab="briefing" class="tab-btn active px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 shrink-0 transition">
-          复盘看板
-        </button>
-        <button type="button" data-tab="trends" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 shrink-0 transition">
-          情绪趋势
-        </button>
-        <button type="button" data-tab="calc" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 shrink-0 transition">
-          止损速查与计算器
-        </button>
-      </nav>
-    </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+  <main class="max-w-6xl mx-auto px-4 pt-4 sm:pt-5 space-y-4 sm:space-y-5">
 
     <!-- ==================== TAB 1: BRIEFING ==================== -->
-    <section id="view-briefing" class="space-y-5">
+    <section id="view-briefing" class="space-y-4 sm:space-y-5 fade-in">
 
-      <!-- Sentiment Thermometer (0-100) -->
-      <div id="thermometer-card" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <div class="flex items-center gap-3">
-            <div id="thermo-score-box" class="w-16 h-16 rounded-2xl flex flex-col items-center justify-center font-bold shrink-0 bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-              <span id="thermo-score" class="text-2xl leading-none">--</span>
-              <span class="text-[10px] opacity-80 mt-0.5">/ 100</span>
-            </div>
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-base sm:text-lg font-bold">情绪温度计</h2>
-                <span id="thermo-label" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">加载中</span>
-                <span id="ai-mode-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">规则模式</span>
+      <!-- Skeleton shown only before first data arrives -->
+      <div id="skeleton-loader" class="space-y-4">
+        <div class="h-40 rounded-2xl skeleton"></div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="h-24 rounded-2xl skeleton"></div>
+          <div class="h-24 rounded-2xl skeleton"></div>
+          <div class="h-24 rounded-2xl skeleton"></div>
+          <div class="h-24 rounded-2xl skeleton"></div>
+        </div>
+      </div>
+
+      <!-- Actual Content -->
+      <div id="briefing-content" class="hidden space-y-4 sm:space-y-5">
+
+        <!-- HERO COCKPIT: Sentiment Thermometer + Strategy Switch + Position -->
+        <div class="rounded-2xl bg-slate-900 text-white dark:bg-slate-900 dark:ring-1 dark:ring-slate-800 p-4 sm:p-6 shadow-lg">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <!-- Left: Score Gauge -->
+            <div class="lg:col-span-5 flex items-center gap-4">
+              <div id="thermo-score-box" class="w-20 h-20 rounded-2xl flex flex-col items-center justify-center font-bold shrink-0 tnum bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/30">
+                <span id="thermo-score" class="text-3xl leading-none">--</span>
+                <span class="text-[10px] opacity-80 mt-1">/ 100 分</span>
               </div>
-              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">综合量能、涨跌停比、封板率、晋级率与高度（&lt;50 偏冷防守 / 50–69 弱修复 / ≥70 偏热强修复）</p>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span id="thermo-label" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/10 text-white">情绪评估中</span>
+                  <span id="ai-mode-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-slate-300">规则模式</span>
+                </div>
+                <div class="relative w-full h-2 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-red-500 mt-2.5">
+                  <div id="thermo-needle" class="absolute -top-1.5 w-3 h-5 rounded-full bg-white border-2 border-slate-900 shadow transition-all duration-300" style="left: 50%; transform: translateX(-50%);"></div>
+                </div>
+                <div class="flex justify-between text-[10px] text-slate-400 mt-1.5 tnum">
+                  <span>0 冰点</span>
+                  <span>50 修复</span>
+                  <span>100 主升</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Next-day Decision Switch -->
+            <div class="lg:col-span-7 lg:border-l lg:border-white/10 lg:pl-6 flex flex-col justify-center">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <span id="hero-next-label" class="text-[11px] font-semibold text-slate-400 tracking-wide uppercase">次日决策开关</span>
+                <span id="c3-position-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 tnum">--</span>
+              </div>
+              <div id="hero-mode" class="text-lg sm:text-xl font-bold tracking-tight leading-snug">--</div>
+              <p id="hero-reason" class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">--</p>
             </div>
           </div>
-        </div>
-        <div class="relative w-full h-3 rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 overflow-visible mb-3">
-          <div id="thermo-needle" class="absolute -top-1.5 w-3.5 h-6 rounded-full bg-slate-900 dark:bg-white border-2 border-white dark:border-slate-900 shadow transition-all duration-300" style="left: 50%; transform: translateX(-50%);"></div>
-        </div>
-        <div id="thermo-breakdown" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
-      </div>
 
-      <!-- Card 1: Market Sentiment -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 class="text-base sm:text-lg font-bold">卡片一：上一日市场数据与情绪定性</h2>
-            <p id="c1-date-note" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+          <!-- 5-Dimension Mini Score Strip -->
+          <div id="thermo-breakdown" class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-4 pt-4 border-t border-white/10"></div>
+        </div>
+
+        <!-- Card 1: Market Data & Leading Indicators -->
+        <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold">盘面核心数据</h2>
+              <p id="c1-date-note" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5"></p>
+            </div>
+            <span id="c1-cycle-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
           </div>
-          <span id="c1-cycle-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold"></span>
+
+          <div id="indices-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-3"></div>
+          <div id="kpi-grid" class="grid grid-cols-2 md:grid-cols-3 gap-2.5 mb-3"></div>
+          <div id="leading-strip" class="grid grid-cols-3 gap-2.5 mb-3"></div>
+          <div id="c1-verdict-box" class="rounded-xl p-3 sm:p-3.5 border text-xs sm:text-sm leading-relaxed"></div>
         </div>
 
-        <!-- Indices Strip -->
-        <div id="indices-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4"></div>
-
-        <!-- KPI Grid -->
-        <div id="kpi-grid" class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4"></div>
-
-        <!-- Verdict Box -->
-        <div id="c1-verdict-box" class="rounded-xl p-3.5 sm:p-4 border text-sm leading-relaxed"></div>
-      </div>
-
-      <!-- Card 2: Sectors & Stocks -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h2 id="c2-title" class="text-base sm:text-lg font-bold">卡片二：次日重点关注板块与核心个股</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">点击星标可加入自选观察（本地自动保存）</p>
+        <!-- Card 3 (Promoted Higher for Faster Decisions): Anchors + Scenarios + Checklist -->
+        <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold">单吊锚点与明日竞价剧本</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">只做趋势核心或高位分歧转一致 · 硬止损 -3% ~ -4%</p>
+            </div>
+            <span id="scenario-source-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">规则剧本</span>
           </div>
-          <span id="pinned-count-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">已收藏 0 只</span>
-        </div>
 
-        <!-- Sector Filter Pills -->
-        <div id="sector-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-3"></div>
+          <div id="c3-anchors" class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4"></div>
 
-        <!-- Sectors Container -->
-        <div id="sectors-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
-      </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 mb-4" id="c3-scenarios"></div>
 
-      <!-- Ladder & Institutional Dragon-Tiger -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <h2 class="text-base font-bold">连板天梯</h2>
-            <span class="text-xs text-slate-500 dark:text-slate-400">高标梯队与断板观察</span>
+          <div class="pt-3.5 border-t border-slate-100 dark:border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <h3 class="text-xs sm:text-sm font-bold">动手前 3 项硬过滤自检</h3>
+              <span id="checklist-status" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 tnum">0/3 · 保持空仓</span>
+            </div>
+            <div id="checklist-items" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
           </div>
-          <div id="ladder-container" class="space-y-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">暂无天梯明细</div>
         </div>
 
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <h2 class="text-base font-bold">机构龙虎榜 Top 5</h2>
-            <span id="lhb-total-badge" class="text-xs font-semibold text-slate-500 dark:text-slate-400">资金动向</span>
+        <!-- Card 2: Sectors & Compact Stock List with Search -->
+        <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 id="c2-title" class="text-sm sm:text-base font-bold">次日重点关注板块与个股</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">点星标加入自选观察，支持按名称或代码即时筛选</p>
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <input id="stock-search" type="search" placeholder="搜名称 / 代码…" class="flex-1 sm:w-44 text-xs bg-slate-100 dark:bg-slate-800 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-red-500" />
+              <span id="pinned-count-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 shrink-0 tnum">★ 0</span>
+            </div>
           </div>
-          <div id="lhb-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">暂无机构龙虎榜数据</div>
-        </div>
-      </div>
 
-      <!-- Card 3: Single-Stock Dynamic Strategy -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 class="text-base sm:text-lg font-bold">卡片三：单吊策略与唯一锚点（趋势 / 高位分歧转一致）</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">不做一进二 · 只做趋势或高位分歧转一致 · 杜绝闲置随手单</p>
+          <div id="sector-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-3"></div>
+          <div id="sectors-container" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"></div>
+        </div>
+
+        <!-- Pyramid Ladder & Institutional Dragon-Tiger -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-sm sm:text-base font-bold">连板天梯（阶梯结构）</h2>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">高标晋级与断档观察</span>
+            </div>
+            <div id="ladder-container" class="space-y-2.5"></div>
           </div>
-          <span id="c3-position-badge" class="px-3 py-1 rounded-full text-xs font-bold"></span>
-        </div>
 
-        <div id="c3-content" class="space-y-4"></div>
-
-        <!-- Interactive Discipline Checklist -->
-        <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <h3 class="text-sm font-bold">盘前 / 早盘动手前 3 项硬过滤自检</h3>
-            <span id="checklist-status" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">未全部确认 · 保持空仓</span>
+          <div class="lg:col-span-5 soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-sm sm:text-base font-bold">机构龙虎榜 Top 5</h2>
+              <span id="lhb-total-badge" class="text-xs font-bold text-slate-500 dark:text-slate-400 tnum">资金动向</span>
+            </div>
+            <div id="lhb-container" class="space-y-3"></div>
           </div>
-          <div id="checklist-items" class="space-y-2"></div>
         </div>
+
       </div>
     </section>
 
     <!-- ==================== TAB 2: TRENDS ==================== -->
-    <section id="view-trends" class="hidden space-y-5">
+    <section id="view-trends" class="hidden space-y-4 sm:space-y-5 fade-in">
+      <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold">最近情绪周期色带</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">绿=冰点防守（&lt;50） · 黄=弱修复（50–69） · 红=强修复/主升（≥70）</p>
+          </div>
+          <span id="cycle-streak-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 tnum">统计中</span>
+        </div>
+        <div id="cycle-ribbon" class="flex items-stretch gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-          <h2 class="text-sm sm:text-base font-bold mb-1">两市成交额走势（万亿元）</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">1.5 万亿为短线情绪活跃分水岭（12-24 跌破 1.2 万亿创 18 个月地量）</p>
-          <div class="relative h-72">
-            <canvas id="chart-turnover"></canvas>
-          </div>
+        <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+          <h2 class="text-sm font-bold mb-0.5">两市成交额走势（万亿元）</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">1.5 万亿为短线情绪活跃分水岭</p>
+          <div class="relative h-64 sm:h-72"><canvas id="chart-turnover"></canvas></div>
         </div>
 
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-          <h2 class="text-sm sm:text-base font-bold mb-1">连板晋级率 vs 封板率（%）</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">晋级率低于 25% 偏退潮防守，回升至 40%+ 偏修复主升</p>
-          <div class="relative h-72">
-            <canvas id="chart-rates"></canvas>
-          </div>
+        <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+          <h2 class="text-sm font-bold mb-0.5">连板晋级率 vs 封板率（%）</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">晋级率 &lt;25% 偏退潮防守，≥40% 偏修复主升</p>
+          <div class="relative h-64 sm:h-72"><canvas id="chart-rates"></canvas></div>
         </div>
-      </div>
 
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-        <h2 class="text-sm sm:text-base font-bold mb-1">情绪温度计走势（0–100 分）</h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">低于 50 偏冰点防守，高于 70 偏情绪主升/强修复</p>
-        <div class="relative h-72">
-          <canvas id="chart-sentiment"></canvas>
+        <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+          <h2 class="text-sm font-bold mb-0.5">情绪温度计走势（0–100 分）</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">低于 50 偏冰点防守，高于 70 偏强修复</p>
+          <div class="relative h-64 sm:h-72"><canvas id="chart-sentiment"></canvas></div>
         </div>
-      </div>
 
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-        <h2 class="text-sm sm:text-base font-bold mb-1">涨停家数 vs 跌停家数（证券时报口径）</h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">对比四日多空短线情绪温度变化（12-21 至 12-24）</p>
-        <div class="relative h-72">
-          <canvas id="chart-limit"></canvas>
+        <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+          <h2 class="text-sm font-bold mb-0.5">涨停家数 vs 跌停家数</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">多空短线情绪温度对比</p>
+          <div class="relative h-64 sm:h-72"><canvas id="chart-limit"></canvas></div>
         </div>
       </div>
     </section>
 
     <!-- ==================== TAB 3: STOP-LOSS & CALCULATOR ==================== -->
-    <section id="view-calc" class="hidden space-y-5">
+    <section id="view-calc" class="hidden space-y-4 sm:space-y-5 fade-in">
+      <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+        <h2 class="text-sm sm:text-base font-bold mb-0.5">主板 10cm 单吊仓位 / 止损 / 手续费计算器</h2>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-4">按最低 5 元佣金 + 卖出 0.05% 印花税实时测算整数手与保本涨幅</p>
 
-      <!-- Calculator Card -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-        <h2 class="text-base sm:text-lg font-bold mb-1">主板 10cm 单吊仓位 / 止损 / 手续费计算器</h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">按 A 股最低 5 元佣金 + 卖出 0.05% 印花税自动测算整数手与真实保本涨幅</p>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3 mb-3.5">
           <label class="block">
-            <span class="text-xs font-medium text-slate-600 dark:text-slate-300">总本金（元）</span>
-            <input id="calc-capital" type="number" min="100" step="100" value="8058" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">总本金（元）</span>
+            <input id="calc-capital" type="number" min="100" step="100" value="8058" class="tnum mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-red-500" />
           </label>
           <label class="block">
-            <span class="text-xs font-medium text-slate-600 dark:text-slate-300">计划买入价（元）</span>
-            <input id="calc-price" type="number" min="1" step="0.01" value="20.00" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">买入价（元）</span>
+            <input id="calc-price" type="number" min="1" step="0.01" value="20.00" class="tnum mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-red-500" />
           </label>
           <label class="block">
-            <span class="text-xs font-medium text-slate-600 dark:text-slate-300">目标仓位（%）</span>
-            <input id="calc-pos" type="number" min="10" max="100" step="5" value="50" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">目标仓位（%）</span>
+            <input id="calc-pos" type="number" min="10" max="100" step="5" value="50" class="tnum mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-red-500" />
           </label>
           <label class="block">
-            <span class="text-xs font-medium text-slate-600 dark:text-slate-300">硬止损比例（%）</span>
-            <input id="calc-stop" type="number" min="1" max="15" step="0.5" value="4" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">硬止损（%）</span>
+            <input id="calc-stop" type="number" min="1" max="15" step="0.5" value="4" class="tnum mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-red-500" />
           </label>
-          <label class="block">
-            <span class="text-xs font-medium text-slate-600 dark:text-slate-300">单笔最低佣金（元）</span>
-            <input id="calc-comm" type="number" min="0" step="0.5" value="5" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-red-500" />
+          <label class="block col-span-2 lg:col-span-1">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">单笔最低佣金（元）</span>
+            <input id="calc-comm" type="number" min="0" step="0.5" value="5" class="tnum mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-red-500" />
           </label>
         </div>
 
         <div class="flex flex-wrap gap-2 mb-4">
-          <button type="button" data-preset="half" class="calc-preset px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">半仓试错 (50% / -4%)</button>
-          <button type="button" data-preset="full" class="calc-preset px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">重仓单吊 (90% / -3%)</button>
-          <button type="button" data-preset="cold" class="calc-preset px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">退潮防守 (30% / -3%)</button>
+          <button type="button" data-preset="half" class="calc-preset px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">半仓试错 50% / -4%</button>
+          <button type="button" data-preset="full" class="calc-preset px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">重仓单吊 90% / -3%</button>
+          <button type="button" data-preset="cold" class="calc-preset px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">退潮防守 30% / -3%</button>
         </div>
 
-        <div id="calc-results" class="grid grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <div id="calc-results" class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3"></div>
       </div>
 
-      <!-- Stop-loss Quick Reference -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-        <h2 class="text-base sm:text-lg font-bold mb-3">主板（10cm）超短止损速查表</h2>
+      <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5">
+        <h2 class="text-sm sm:text-base font-bold mb-3">主板（10cm）超短止损速查表</h2>
         <div class="overflow-x-auto">
           <table class="w-full text-xs sm:text-sm text-left border-collapse">
             <thead>
-              <tr class="border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
-                <th class="py-2.5 pr-3 font-semibold">战法模式</th>
-                <th class="py-2.5 px-3 font-semibold">次日竞价 / 早盘走人信号</th>
-                <th class="py-2.5 px-3 font-semibold">盘中 / 尾盘破位线</th>
-                <th class="py-2.5 pl-3 font-semibold whitespace-nowrap">硬止损红线</th>
+              <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                <th class="py-2 pr-3 font-semibold">战法模式</th>
+                <th class="py-2 px-3 font-semibold">次日竞价 / 早盘走人信号</th>
+                <th class="py-2 px-3 font-semibold">盘中 / 尾盘破位线</th>
+                <th class="py-2 pl-3 font-semibold whitespace-nowrap">硬止损红线</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/70">
               <tr>
                 <td class="py-3 pr-3 font-bold whitespace-nowrap">趋势核心低吸</td>
                 <td class="py-3 px-3 text-slate-600 dark:text-slate-300">次日全天缩量（不足前日 60%）压在均线下方横盘不涨</td>
                 <td class="py-3 px-3 text-slate-600 dark:text-slate-300">跌破 5 日线超 1.5% 且 14:40 尾盘收不回；破启动阳线低点</td>
-                <td class="py-3 pl-3 font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">-3% ~ -4%</td>
+                <td class="py-3 pl-3 font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap tnum">-3% ~ -4%</td>
               </tr>
               <tr>
                 <td class="py-3 pr-3 font-bold whitespace-nowrap">高位分歧转一致</td>
                 <td class="py-3 px-3 text-slate-600 dark:text-slate-300">低开 -4% ~ -7% 无托单（9:35 前反抽均线即核）；高开 &lt; 2% 且 10:00 前破 0 轴</td>
                 <td class="py-3 px-3 text-slate-600 dark:text-slate-300">炸板次日不强反包；同梯队连板股 9:45 前集体跳水/跌停</td>
-                <td class="py-3 pl-3 font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">-5% ~ -6%</td>
+                <td class="py-3 pl-3 font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap tnum">-5% ~ -6%</td>
               </tr>
-
             </tbody>
           </table>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
-          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5">
-            <h3 class="text-sm font-bold mb-2">盘中四个止损时间窗</h3>
-            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3.5">
+            <h3 class="text-xs sm:text-sm font-bold mb-2">盘中四个止损时间窗</h3>
+            <ul class="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 tnum">
               <li><strong class="text-slate-900 dark:text-slate-100">9:25</strong>：看竞价是否大幅低开（-3% 以下）或掉队</li>
-              <li><strong class="text-slate-900 dark:text-slate-100">9:30–9:45</strong>：黄金流动性窗口，处理核按钮反抽与不及预期接力股</li>
+              <li><strong class="text-slate-900 dark:text-slate-100">9:30–9:45</strong>：黄金流动性窗口，处理核按钮反抽与不及预期高标</li>
               <li><strong class="text-slate-900 dark:text-slate-100">10:00–10:30</strong>：强弱分水岭，站不上分时均价线即反抽离场</li>
-              <li><strong class="text-slate-900 dark:text-slate-100">14:30–14:55</strong>：低吸股确认破 5 日线或全天横盘，尾盘果断砍仓</li>
+              <li><strong class="text-slate-900 dark:text-slate-100">14:30–14:55</strong>：趋势股确认破 5 日线或全天横盘，尾盘果断砍仓</li>
             </ul>
           </div>
-          <div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 p-3.5">
-            <h3 class="text-sm font-bold text-amber-900 dark:text-amber-300 mb-2">两条总风控铁律</h3>
-            <ul class="space-y-1.5 text-xs sm:text-sm text-amber-800 dark:text-amber-200">
+          <div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 p-3.5">
+            <h3 class="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-300 mb-2">两条总风控铁律</h3>
+            <ul class="space-y-1.5 text-xs text-amber-800 dark:text-amber-200 tnum">
               <li><strong>退潮期开关</strong>：高位股连续跌停、连板高度压在 3 板以下时，仓位减半，单吊硬止损收紧至 <strong>-3% ~ -4%</strong>。</li>
               <li><strong>账户熔断线</strong>：单日总资金回撤达 <strong>2%–3%</strong> 停止当日开新仓；连续 <strong>2–3 笔止损</strong>直接空仓挂 1 天期国债逆回购。</li>
             </ul>
@@ -311,13 +363,32 @@
       </div>
     </section>
 
-    <footer class="text-center text-xs text-slate-400 dark:text-slate-500 pt-2 pb-6">
+    <footer class="text-center text-[11px] text-slate-400 dark:text-slate-500 pt-1 pb-4">
       <span id="footer-updated">数据由 GitHub Actions 自动更新（data.json）</span> · 仅供短线复盘纪律参考，不构成投资建议
     </footer>
   </main>
 
+  <!-- Mobile Fixed Bottom Navigation Bar -->
+  <nav class="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 pb-[env(safe-area-inset-bottom)]" aria-label="手机端底部导航">
+    <div class="grid grid-cols-3 h-14">
+      <button type="button" data-tab="briefing" class="mob-tab-btn active flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+        <span class="text-base leading-none">📊</span>
+        <span>复盘看板</span>
+      </button>
+      <button type="button" data-tab="trends" class="mob-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+        <span class="text-base leading-none">📈</span>
+        <span>情绪趋势</span>
+      </button>
+      <button type="button" data-tab="calc" class="mob-tab-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+        <span class="text-base leading-none">🧮</span>
+        <span>止损计算</span>
+      </button>
+    </div>
+  </nav>
+
   <script>
-    // ================= DYNAMIC DATA (loaded from ./data.json) =================
+    // ================= DYNAMIC DATA STATE =================
+    const CACHE_KEY = 'ashare_dashboard_cache_v4';
     let DAILY_DATA = {};
     let UPDATED_AT = '';
     let TREND_DAYS = [];
@@ -328,30 +399,9 @@
     let TREND_DOWN_LIMIT = [];
     let TREND_SENTIMENT = [];
 
-    function rebuildDerivedSeries() {
-      const sortedAsc = Object.keys(DAILY_DATA).sort().slice(-14); // 图表最多展示最近 14 个交易日
-      TREND_DAYS = sortedAsc.map(k => k.slice(5));
-      TREND_TURNOVER = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.turnover_wan) || 0);
-      TREND_PROMO = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.promo_rate) || 0);
-      TREND_SEAL = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.seal_rate) || 0);
-      TREND_UP_LIMIT = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.up_limit) || 0);
-      TREND_DOWN_LIMIT = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.down_limit) || 0);
-      TREND_SENTIMENT = sortedAsc.map(k => (DAILY_DATA[k].sentiment && DAILY_DATA[k].sentiment.score) ?? (DAILY_DATA[k].raw && DAILY_DATA[k].raw.sentiment_score) ?? 50);
-    }
-
-    function populateDateSelect() {
-      const sel = document.getElementById('date-select');
-      const keysDesc = Object.keys(DAILY_DATA).sort().reverse();
-      sel.innerHTML = keysDesc.map(k => `<option value="${k}">${DAILY_DATA[k].label || k}</option>`).join('');
-      if (keysDesc.length > 0 && !DAILY_DATA[currentDate]) {
-        currentDate = keysDesc[0];
-      }
-      sel.value = currentDate;
-    }
-
-    // ================= STATE =================
-    let currentDate = '2026-12-24';
+    let currentDate = '';
     let currentSectorFilter = 'all';
+    let stockSearchQuery = '';
     let pinnedStocks = [];
     let checkStates = {};
     let charts = {};
@@ -367,6 +417,33 @@
       try { localStorage.setItem('ashare_pinned_stocks', JSON.stringify(pinnedStocks)); } catch (e) {}
     }
 
+    function setLiveDot(status, title) {
+      const dot = document.getElementById('live-dot');
+      dot.title = title;
+      if (status === 'live') dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+      else if (status === 'cache') dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+      else dot.className = 'w-2 h-2 rounded-full bg-red-500 shrink-0';
+    }
+
+    function rebuildDerivedSeries() {
+      const sortedAsc = Object.keys(DAILY_DATA).sort().slice(-14);
+      TREND_DAYS = sortedAsc.map(k => k.slice(5));
+      TREND_TURNOVER = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.turnover_wan) || 0);
+      TREND_PROMO = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.promo_rate) || 0);
+      TREND_SEAL = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.seal_rate) || 0);
+      TREND_UP_LIMIT = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.up_limit) || 0);
+      TREND_DOWN_LIMIT = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.down_limit) || 0);
+      TREND_SENTIMENT = sortedAsc.map(k => (DAILY_DATA[k].sentiment && DAILY_DATA[k].sentiment.score) ?? (DAILY_DATA[k].raw && DAILY_DATA[k].raw.sentiment_score) ?? 50);
+    }
+
+    function populateDateSelect() {
+      const sel = document.getElementById('date-select');
+      const keysDesc = Object.keys(DAILY_DATA).sort().reverse();
+      sel.innerHTML = keysDesc.map(k => `<option value="${k}">${DAILY_DATA[k].label || k}</option>`).join('');
+      if (keysDesc.length > 0 && !DAILY_DATA[currentDate]) currentDate = keysDesc[0];
+      sel.value = currentDate;
+    }
+
     function toneBadgeClass(tone) {
       if (tone === 'red') return 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300';
       if (tone === 'green') return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300';
@@ -375,121 +452,200 @@
       return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
     }
 
+    function heroToneClass(tone) {
+      if (tone === 'red') return 'bg-red-500/20 text-red-300 ring-1 ring-red-400/30';
+      if (tone === 'green') return 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30';
+      return 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/30';
+    }
+
     function verdictBoxClass(tone) {
-      if (tone === 'red') return 'bg-red-50 border-red-200 text-red-900 dark:bg-red-950/30 dark:border-red-900/50 dark:text-red-200';
-      if (tone === 'green') return 'bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/30 dark:border-emerald-900/50 dark:text-emerald-200';
-      return 'bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/30 dark:border-amber-900/50 dark:text-amber-200';
+      if (tone === 'red') return 'bg-red-50 border-red-200/80 text-red-900 dark:bg-red-950/30 dark:border-red-900/50 dark:text-red-200';
+      if (tone === 'green') return 'bg-emerald-50 border-emerald-200/80 text-emerald-900 dark:bg-emerald-950/30 dark:border-emerald-900/50 dark:text-emerald-200';
+      return 'bg-amber-50 border-amber-200/80 text-amber-900 dark:bg-amber-950/30 dark:border-amber-900/50 dark:text-amber-200';
     }
 
     // ================= RENDER BRIEFING =================
     function renderBriefing() {
       const d = DAILY_DATA[currentDate];
-      document.getElementById('header-subtitle').textContent = `复盘日：${d.label} · 10cm 主板单吊模式`;
+      if (!d) return;
 
-      // Sentiment Thermometer
+      document.getElementById('skeleton-loader').classList.add('hidden');
+      document.getElementById('briefing-content').classList.remove('hidden');
+
+      document.getElementById('header-subtitle').textContent = `复盘日 ${d.label} · 主板 10cm 单吊`;
+
+      // HERO COCKPIT
       const sent = d.sentiment || { score: 50, label: '中性', tone: 'amber', breakdown: [] };
+      const st = d.strategy || { mode: '--', position: '--', posTone: 'amber', reason: '', anchors: [], scenarios: [], checklist: [] };
+
       document.getElementById('thermo-score').textContent = sent.score;
-      document.getElementById('thermo-score-box').className = `w-16 h-16 rounded-2xl flex flex-col items-center justify-center font-bold shrink-0 ${toneBadgeClass(sent.tone)}`;
+      document.getElementById('thermo-score-box').className = `w-20 h-20 rounded-2xl flex flex-col items-center justify-center font-bold shrink-0 tnum ${heroToneClass(sent.tone)}`;
       const tLabel = document.getElementById('thermo-label');
       tLabel.textContent = sent.label;
-      tLabel.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${toneBadgeClass(sent.tone)}`;
+      tLabel.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${heroToneClass(sent.tone)}`;
       document.getElementById('thermo-needle').style.left = `${Math.max(2, Math.min(98, sent.score))}%`;
+
       const aiBadge = document.getElementById('ai-mode-badge');
-      if (d.ai_mode) {
-        aiBadge.textContent = 'AI 催化已启用';
-        aiBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300';
-      } else {
-        aiBadge.textContent = '规则模式（可配 LLM_API_KEY）';
-        aiBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
-      }
+      aiBadge.textContent = d.ai_mode ? 'AI 推演已启用' : '规则模式';
+      aiBadge.className = d.ai_mode
+        ? 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/20 text-blue-300'
+        : 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-slate-300';
+
+      document.getElementById('hero-next-label').textContent = `${d.nextLabel || '次日'} 决策开关`;
+      const posBadge = document.getElementById('c3-position-badge');
+      posBadge.textContent = st.position;
+      posBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold tnum ${heroToneClass(st.posTone)}`;
+      document.getElementById('hero-mode').textContent = st.mode;
+      document.getElementById('hero-reason').textContent = st.reason;
+
       document.getElementById('thermo-breakdown').innerHTML = (sent.breakdown || []).map(b => `
-        <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 px-2.5 py-1.5 flex items-center justify-between text-xs">
-          <span class="text-slate-500 dark:text-slate-400">${b.name}</span>
-          <span class="font-bold text-slate-800 dark:text-slate-100">${b.score}<span class="text-[10px] font-normal text-slate-400">/${b.max}</span></span>
+        <div class="rounded-lg bg-white/5 px-2.5 py-1.5 flex items-center justify-between text-[11px] tnum">
+          <span class="text-slate-400">${b.name}</span>
+          <span class="font-bold text-white">${b.score}<span class="text-[10px] font-normal text-slate-400">/${b.max}</span></span>
         </div>
       `).join('');
-      document.getElementById('c1-date-note').textContent = `统计口径：财联社 / 证券时报·数据宝（${d.label}收盘）`;
+
+      // CARD 1: Market Data
+      document.getElementById('c1-date-note').textContent = `${d.label} 收盘 · 财联社 / 证券时报·数据宝 / 东财口径`;
       const cycleBadge = document.getElementById('c1-cycle-badge');
       cycleBadge.textContent = d.cycle;
-      cycleBadge.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${toneBadgeClass(d.cycleTone)}`;
+      cycleBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${toneBadgeClass(d.cycleTone)}`;
 
-      // Indices
-      document.getElementById('indices-grid').innerHTML = d.indices.map(idx => `
-        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">${idx.name}</div>
+      document.getElementById('indices-grid').innerHTML = (d.indices || []).map(idx => `
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5 tnum">
+          <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${idx.name}</div>
           <div class="text-base sm:text-lg font-bold mt-0.5">${idx.val}</div>
-          <div class="text-xs sm:text-sm font-bold ${idx.up ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}">${idx.chg}</div>
+          <div class="text-xs font-bold ${idx.up ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}">${idx.chg}</div>
         </div>
       `).join('');
 
-      // KPIs
-      document.getElementById('kpi-grid').innerHTML = d.kpis.map(k => {
+      document.getElementById('kpi-grid').innerHTML = (d.kpis || []).map(k => {
         const valColor = k.tone === 'up' ? 'text-red-600 dark:text-red-400' : (k.tone === 'down' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400');
         return `
-          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
-            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">${k.label}</div>
-            <div class="text-base sm:text-xl font-bold mt-0.5 ${valColor}">${k.val}</div>
-            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${k.sub}</div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5 tnum">
+            <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${k.label}</div>
+            <div class="text-base sm:text-lg font-bold mt-0.5 ${valColor}">${k.val}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">${k.sub}</div>
           </div>
         `;
       }).join('');
 
-      // Verdict
+      // Leading Indicators
+      const lead = d.leading || {};
+      const fmtLeadPct = (v) => typeof v === 'number' ? `${v >= 0 ? '+' : ''}${v.toFixed(2)}%` : '待更新';
+      const leadTone = (v) => typeof v !== 'number' ? 'text-slate-400' : (v >= 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400');
+      const nukeVal = typeof lead.prev_high_nuke === 'number' ? `${lead.prev_high_nuke} 只` : '待更新';
+      const nukeTone = typeof lead.prev_high_nuke !== 'number' ? 'text-slate-400' : (lead.prev_high_nuke >= 3 ? 'text-emerald-600 dark:text-emerald-400' : (lead.prev_high_nuke === 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'));
+      document.getElementById('leading-strip').innerHTML = `
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-2 text-center tnum">
+          <div class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">昨日涨停溢价</div>
+          <div class="text-sm sm:text-base font-bold mt-0.5 ${leadTone(lead.prev_zt_prem)}">${fmtLeadPct(lead.prev_zt_prem)}</div>
+        </div>
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-2 text-center tnum">
+          <div class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">昨日炸板涨跌</div>
+          <div class="text-sm sm:text-base font-bold mt-0.5 ${leadTone(lead.prev_zb_chg)}">${fmtLeadPct(lead.prev_zb_chg)}</div>
+        </div>
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-2 text-center tnum">
+          <div class="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">高标核按钮</div>
+          <div class="text-sm sm:text-base font-bold mt-0.5 ${nukeTone}">${nukeVal}</div>
+        </div>
+      `;
+
       const vbox = document.getElementById('c1-verdict-box');
-      vbox.className = `rounded-xl p-3.5 sm:p-4 border text-xs sm:text-sm leading-relaxed ${verdictBoxClass(d.cycleTone)}`;
-      vbox.innerHTML = `<span class="font-bold mr-1">情绪定性：</span>${d.verdict}`;
+      vbox.className = `rounded-xl p-3 sm:p-3.5 border text-xs sm:text-sm leading-relaxed ${verdictBoxClass(d.cycleTone)}`;
+      vbox.innerHTML = `<span class="font-bold mr-1">定性：</span>${d.verdict || ''}`;
 
-      // Card 2
-      document.getElementById('c2-title').textContent = `卡片二：次日重点关注板块与核心个股（${d.nextLabel}）`;
-      document.getElementById('pinned-count-badge').textContent = `已收藏 ${pinnedStocks.length} 只`;
+      // CARD 3: Anchors + Scenarios
+      document.getElementById('c3-anchors').innerHTML = (st.anchors || []).map(a => `
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${a.role}</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 tnum">${a.badge}</span>
+          </div>
+          <div class="text-sm sm:text-base font-bold tnum">${a.name}</div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"><strong class="text-red-600 dark:text-red-400">触发：</strong>${a.trigger}</p>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"><strong class="text-emerald-600 dark:text-emerald-400">放弃：</strong>${a.abort}</p>
+        </div>
+      `).join('');
 
+      const scBadge = document.getElementById('scenario-source-badge');
+      scBadge.textContent = d.ai_mode ? 'AI 剧本推演' : '规则剧本';
+      scBadge.className = d.ai_mode
+        ? 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+        : 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+
+      document.getElementById('c3-scenarios').innerHTML = (st.scenarios || []).map((sc, i) => {
+        const cls = i === 0
+          ? 'border-red-200/70 bg-red-50/50 dark:border-red-900/40 dark:bg-red-950/20'
+          : (i === 1 ? 'border-amber-200/70 bg-amber-50/50 dark:border-amber-900/40 dark:bg-amber-950/20' : 'border-emerald-200/70 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20');
+        return `
+          <div class="rounded-xl border p-3 ${cls}">
+            <div class="text-xs font-bold mb-1 tnum">${sc.case || ''}</div>
+            <p class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">${sc.plan || ''}</p>
+          </div>
+        `;
+      }).join('');
+
+      if (!checkStates[currentDate]) checkStates[currentDate] = (st.checklist || []).map(() => false);
+      renderChecklist();
+
+      // CARD 2: Sectors & Compact Searchable List
+      document.getElementById('c2-title').textContent = `次日重点关注板块（${d.nextLabel || '次日'}）`;
+      document.getElementById('pinned-count-badge').textContent = `★ ${pinnedStocks.length}`;
+
+      const sectors = d.sectors || [];
       const filters = [
-        { id: 'all', name: '全部板块' },
-        { id: 'pinned', name: `我的自选 (${pinnedStocks.length})` },
-        ...d.sectors.map(s => ({ id: s.id, name: s.name.split('（')[0] }))
+        { id: 'all', name: '全部' },
+        { id: 'pinned', name: `自选 ${pinnedStocks.length}` },
+        ...sectors.map(s => ({ id: s.id, name: s.name.split('（')[0] }))
       ];
-      if (currentSectorFilter !== 'all' && currentSectorFilter !== 'pinned' && !d.sectors.some(s => s.id === currentSectorFilter)) {
+      if (currentSectorFilter !== 'all' && currentSectorFilter !== 'pinned' && !sectors.some(s => s.id === currentSectorFilter)) {
         currentSectorFilter = 'all';
       }
       document.getElementById('sector-filters').innerHTML = filters.map(f => {
         const active = f.id === currentSectorFilter;
-        return `<button type="button" data-filter="${f.id}" class="filter-pill px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition ${active ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">${f.name}</button>`;
+        return `<button type="button" data-filter="${f.id}" class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition ${active ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">${f.name}</button>`;
       }).join('');
 
-      let renderedSectors = d.sectors;
-      if (currentSectorFilter === 'pinned') {
-        renderedSectors = d.sectors
-          .map(s => ({ ...s, stocks: s.stocks.filter(st => pinnedStocks.includes(st.code)) }))
-          .filter(s => s.stocks.length > 0);
-      } else if (currentSectorFilter !== 'all') {
-        renderedSectors = d.sectors.filter(s => s.id === currentSectorFilter);
+      const q = stockSearchQuery.trim().toLowerCase();
+      let renderedSectors = sectors.map(s => ({
+        ...s,
+        stocks: (s.stocks || []).filter(item => {
+          const pinOk = currentSectorFilter !== 'pinned' || pinnedStocks.includes(item.code);
+          const qOk = !q || item.name.toLowerCase().includes(q) || item.code.includes(q) || (item.desc || '').toLowerCase().includes(q);
+          return pinOk && qOk;
+        })
+      }));
+      if (currentSectorFilter !== 'all' && currentSectorFilter !== 'pinned') {
+        renderedSectors = renderedSectors.filter(s => s.id === currentSectorFilter);
       }
+      renderedSectors = renderedSectors.filter(s => s.stocks.length > 0);
 
       const sc = document.getElementById('sectors-container');
       if (renderedSectors.length === 0) {
-        sc.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-slate-400 dark:text-slate-500">当前筛选下暂无已收藏个股，点击任意个股右侧星标即可添加。</div>`;
+        sc.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400">没有匹配的个股，试试清空搜索或切换筛选条件</div>`;
       } else {
         sc.innerHTML = renderedSectors.map(sec => `
-          <div class="card-surface rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3 bg-slate-50/60 dark:bg-slate-800/30">
-            <div class="flex items-start justify-between gap-2">
-              <h3 class="text-sm sm:text-base font-bold leading-snug">${sec.name}</h3>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${toneBadgeClass(sec.tone)}">${sec.tag}</span>
+          <div class="rounded-xl bg-slate-50/80 dark:bg-slate-800/40 p-3.5 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold truncate">${sec.name}</h3>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${toneBadgeClass(sec.tone)}">${sec.tag}</span>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${sec.catalyst}</p>
-            <div class="space-y-2">
-              ${sec.stocks.map(st => {
-                const isPinned = pinnedStocks.includes(st.code);
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">${sec.catalyst}</p>
+            <div class="divide-y divide-slate-200/70 dark:divide-slate-700/60 bg-white dark:bg-slate-900 rounded-xl px-3">
+              ${sec.stocks.map(item => {
+                const isPinned = pinnedStocks.includes(item.code);
                 return `
-                  <div class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2.5 flex items-start justify-between gap-2">
+                  <div class="py-2.5 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                       <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-sm font-bold">${st.name}</span>
-                        <span class="text-xs font-mono text-slate-500 dark:text-slate-400">${st.code}</span>
-                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${toneBadgeClass(sec.tone)}">${st.status}</span>
+                        <span class="text-sm font-bold">${item.name}</span>
+                        <span class="text-[11px] font-mono text-slate-400 tnum">${item.code}</span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md tnum ${toneBadgeClass(sec.tone)}">${item.status}</span>
                       </div>
-                      <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">${st.desc}</p>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">${item.desc}</p>
                     </div>
-                    <button type="button" data-pin="${st.code}" title="${isPinned ? '取消收藏' : '加入收藏'}" class="pin-btn shrink-0 px-2 py-1 rounded-lg text-sm transition ${isPinned ? 'text-amber-500 bg-amber-50 dark:bg-amber-900/30' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}">
+                    <button type="button" data-pin="${item.code}" aria-label="收藏 ${item.name}" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-sm transition ${isPinned ? 'text-amber-500 bg-amber-50 dark:bg-amber-900/30' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}">
                       ${isPinned ? '★' : '☆'}
                     </button>
                   </div>
@@ -500,124 +656,134 @@
         `).join('');
       }
 
-      // Ladder
+      // PYRAMID LADDER
       const ladder = d.ladder || [];
       const lc = document.getElementById('ladder-container');
       if (ladder.length === 0) {
-        lc.innerHTML = '<div class="text-center py-6 text-xs text-slate-400">当日暂无连板天梯明细（自动更新后将展示 4板+/3板/2板）</div>';
+        lc.innerHTML = '<div class="text-center py-6 text-xs text-slate-400">当日暂无连板天梯明细（自动更新后展示）</div>';
       } else {
-        lc.innerHTML = ladder.map(tier => `
-          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-red-600 dark:text-red-400">${tier.tier}</span>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">${tier.count} 只</span>
+        lc.innerHTML = ladder.map((tier, idx) => {
+          const barBg = idx === 0
+            ? 'bg-red-600 text-white'
+            : (idx === 1 ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200');
+          return `
+            <div class="flex items-stretch gap-2.5">
+              <div class="w-20 shrink-0 rounded-xl ${barBg} flex flex-col items-center justify-center px-2 py-2 text-center tnum">
+                <span class="text-xs font-bold leading-tight">${tier.tier}</span>
+                <span class="text-[10px] opacity-85 mt-0.5">${tier.count} 只</span>
+              </div>
+              <div class="flex-1 flex flex-wrap gap-1.5 items-center py-0.5">
+                ${(tier.items || []).map(it => `
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs tnum">
+                    <strong class="text-slate-900 dark:text-slate-100">${it.name}</strong>
+                    <span class="text-[10px] font-mono text-slate-400">${it.code}</span>
+                    ${it.tag ? `<span class="text-[10px] text-slate-500 dark:text-slate-400">${it.tag}</span>` : ''}
+                  </div>
+                `).join('')}
+              </div>
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${(tier.items || []).map(it => `
-                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
-                  <strong class="text-slate-900 dark:text-slate-100">${it.name}</strong>
-                  <span class="text-slate-400 font-mono text-[11px]">${it.code}</span>
-                  ${it.tag ? `<span class="text-[10px] text-slate-500 dark:text-slate-400">${it.tag}</span>` : ''}
-                </span>
-              `).join('')}
-            </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
 
-      // Institutional Dragon-Tiger
+      // INSTITUTIONAL DRAGON-TIGER
       const lhb = d.lhb_inst || { buy: [], sell: [], net_total_wan: null };
       const lhbTotalBadge = document.getElementById('lhb-total-badge');
       if (typeof lhb.net_total_wan === 'number') {
         const yi = (lhb.net_total_wan / 10000).toFixed(2);
-        lhbTotalBadge.textContent = `合计 ${lhb.net_total_wan >= 0 ? '净买' : '净卖'} ${Math.abs(yi)} 亿元`;
-        lhbTotalBadge.className = `text-xs font-bold ${lhb.net_total_wan >= 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`;
+        lhbTotalBadge.textContent = `合计 ${lhb.net_total_wan >= 0 ? '净买' : '净卖'} ${Math.abs(yi)}亿`;
+        lhbTotalBadge.className = `text-xs font-bold tnum ${lhb.net_total_wan >= 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`;
       } else {
         lhbTotalBadge.textContent = '机构买卖前排';
         lhbTotalBadge.className = 'text-xs font-semibold text-slate-500 dark:text-slate-400';
       }
       const lhbEl = document.getElementById('lhb-container');
       if ((!lhb.buy || lhb.buy.length === 0) && (!lhb.sell || lhb.sell.length === 0)) {
-        lhbEl.innerHTML = '<div class="col-span-full text-center py-6 text-xs text-slate-400">当日暂无机构龙虎榜明细（GitHub Actions 运行时自动抓取）</div>';
+        lhbEl.innerHTML = '<div class="text-center py-6 text-xs text-slate-400">当日暂无机构龙虎榜明细</div>';
       } else {
         const fmtNet = (it) => it.note ? it.note : (typeof it.net_wan === 'number' ? `${it.net_wan >= 0 ? '+' : ''}${(it.net_wan / 10000).toFixed(2)}亿` : '--');
         lhbEl.innerHTML = `
-          <div class="rounded-xl border border-red-200/70 dark:border-red-900/40 bg-red-50/40 dark:bg-red-950/20 p-3">
-            <div class="text-xs font-bold text-red-600 dark:text-red-400 mb-2">机构净买入</div>
-            <ul class="space-y-1.5">
-              ${(lhb.buy || []).map(it => `<li class="flex items-center justify-between gap-2 text-xs"><span><strong>${it.name}</strong> <span class="text-slate-400 font-mono text-[11px]">${it.code}</span></span><span class="font-bold text-red-600 dark:text-red-400 shrink-0">${fmtNet(it)}</span></li>`).join('')}
+          <div class="rounded-xl bg-red-50/60 dark:bg-red-950/20 p-3">
+            <div class="text-[11px] font-bold text-red-600 dark:text-red-400 mb-2">机构净买入</div>
+            <ul class="space-y-1.5 tnum">
+              ${(lhb.buy || []).map(it => `<li class="flex items-center justify-between gap-2 text-xs"><span><strong>${it.name}</strong> <span class="text-slate-400 font-mono text-[10px]">${it.code}</span></span><span class="font-bold text-red-600 dark:text-red-400 shrink-0">${fmtNet(it)}</span></li>`).join('')}
             </ul>
           </div>
-          <div class="rounded-xl border border-emerald-200/70 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20 p-3">
-            <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-2">机构净卖出</div>
-            <ul class="space-y-1.5">
-              ${(lhb.sell || []).map(it => `<li class="flex items-center justify-between gap-2 text-xs"><span><strong>${it.name}</strong> <span class="text-slate-400 font-mono text-[11px]">${it.code}</span></span><span class="font-bold text-emerald-600 dark:text-emerald-400 shrink-0">${fmtNet(it)}</span></li>`).join('')}
+          <div class="rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 p-3">
+            <div class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mb-2">机构净卖出</div>
+            <ul class="space-y-1.5 tnum">
+              ${(lhb.sell || []).map(it => `<li class="flex items-center justify-between gap-2 text-xs"><span><strong>${it.name}</strong> <span class="text-slate-400 font-mono text-[10px]">${it.code}</span></span><span class="font-bold text-emerald-600 dark:text-emerald-400 shrink-0">${fmtNet(it)}</span></li>`).join('')}
             </ul>
           </div>
         `;
       }
-
-      // Card 3
-      const st = d.strategy;
-      const posBadge = document.getElementById('c3-position-badge');
-      posBadge.textContent = st.position;
-      posBadge.className = `px-3 py-1 rounded-full text-xs font-bold ${toneBadgeClass(st.posTone)}`;
-
-      document.getElementById('c3-content').innerHTML = `
-        <div class="rounded-xl p-3.5 sm:p-4 border ${verdictBoxClass(st.posTone)}">
-          <div class="text-xs font-bold uppercase tracking-wide opacity-80 mb-1">战法开关</div>
-          <div class="text-base sm:text-lg font-bold">${st.mode}</div>
-          <p class="text-xs sm:text-sm mt-1.5 leading-relaxed">${st.reason}</p>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          ${st.anchors.map(a => `
-            <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3.5 space-y-1.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-bold text-slate-500 dark:text-slate-400">${a.role}</span>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">${a.badge}</span>
-              </div>
-              <div class="text-sm sm:text-base font-bold">${a.name}</div>
-              <p class="text-xs text-slate-600 dark:text-slate-300"><strong class="text-red-600 dark:text-red-400">触发：</strong>${a.trigger}</p>
-              <p class="text-xs text-slate-600 dark:text-slate-300"><strong class="text-emerald-600 dark:text-emerald-400">放弃：</strong>${a.abort}</p>
-            </div>
-          `).join('')}
-        </div>
-      `;
-
-      // Checklist
-      if (!checkStates[currentDate]) {
-        checkStates[currentDate] = st.checklist.map(() => false);
-      }
-      renderChecklist();
     }
 
     function renderChecklist() {
       const st = DAILY_DATA[currentDate].strategy;
       const arr = checkStates[currentDate] || [];
-      document.getElementById('checklist-items').innerHTML = st.checklist.map((text, idx) => `
-        <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+      document.getElementById('checklist-items').innerHTML = (st.checklist || []).map((text, idx) => `
+        <label class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           <input type="checkbox" data-check="${idx}" ${arr[idx] ? 'checked' : ''} class="mt-0.5 w-4 h-4 rounded accent-red-600 shrink-0" />
-          <span class="text-xs sm:text-sm ${arr[idx] ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-700 dark:text-slate-200'}">${text}</span>
+          <span class="text-xs leading-snug ${arr[idx] ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200'}">${text}</span>
         </label>
       `).join('');
 
       const doneCount = arr.filter(Boolean).length;
+      const total = (st.checklist || []).length;
       const badge = document.getElementById('checklist-status');
-      if (doneCount === st.checklist.length && st.checklist.length > 0) {
-        badge.textContent = '3/3 全部满足 · 可按计划执行';
-        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300';
+      if (doneCount === total && total > 0) {
+        badge.textContent = `${doneCount}/${total} 全部满足 · 可按计划执行`;
+        badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 tnum';
       } else {
-        badge.textContent = `${doneCount}/${st.checklist.length} · 未满足保持空仓`;
-        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+        badge.textContent = `${doneCount}/${total} · 保持空仓`;
+        badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 tnum';
       }
     }
 
-    // ================= CHARTS =================
+    // ================= CHARTS & RIBBON =================
+    function renderCycleRibbon() {
+      const ribbon = document.getElementById('cycle-ribbon');
+      const streakBadge = document.getElementById('cycle-streak-badge');
+      const sortedAsc = Object.keys(DAILY_DATA).sort().slice(-14);
+      if (sortedAsc.length === 0) {
+        ribbon.innerHTML = '<div class="text-xs text-slate-400 py-2">暂无数据</div>';
+        return;
+      }
+      const classify = (score) => score >= 70 ? { tone: 'red', name: '强修复' } : (score >= 50 ? { tone: 'amber', name: '弱修复' } : { tone: 'green', name: '冰点' });
+      const items = sortedAsc.map(k => {
+        const sc = (DAILY_DATA[k].sentiment && DAILY_DATA[k].sentiment.score) ?? (DAILY_DATA[k].raw && DAILY_DATA[k].raw.sentiment_score) ?? 50;
+        return { key: k, short: k.slice(5), score: sc, cls: classify(sc) };
+      });
+      const latestTone = items[items.length - 1].cls.tone;
+      const latestName = items[items.length - 1].cls.name;
+      let streak = 0;
+      for (let i = items.length - 1; i >= 0; i--) {
+        if (items[i].cls.tone === latestTone) streak++;
+        else break;
+      }
+      streakBadge.textContent = `当前已连续 ${streak} 天处于「${latestName}」`;
+      streakBadge.className = `text-xs font-bold px-2.5 py-1 rounded-full tnum ${toneBadgeClass(latestTone)}`;
+
+      ribbon.innerHTML = items.map(it => {
+        const bg = it.cls.tone === 'red'
+          ? 'bg-red-500 text-white'
+          : (it.cls.tone === 'amber' ? 'bg-amber-400 text-slate-900' : 'bg-emerald-500 text-white');
+        return `
+          <div class="min-w-[52px] flex-1 rounded-xl px-1.5 py-2 text-center tnum ${bg}">
+            <div class="text-[10px] opacity-90">${it.short}</div>
+            <div class="text-sm font-bold leading-tight">${it.score}</div>
+            <div class="text-[10px] opacity-90">${it.cls.name}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function chartColors() {
       const dark = document.documentElement.classList.contains('dark');
       return {
         text: dark ? '#cbd5e1' : '#475569',
-        grid: dark ? 'rgba(148,163,184,0.15)' : 'rgba(15,23,42,0.08)'
+        grid: dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.07)'
       };
     }
 
@@ -627,15 +793,16 @@
     }
 
     function renderCharts() {
+      renderCycleRibbon();
       destroyCharts();
       const cc = chartColors();
       const commonOpts = {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: cc.text, boxWidth: 12, font: { size: 12 } } } },
+        plugins: { legend: { labels: { color: cc.text, boxWidth: 10, font: { size: 11 } } } },
         scales: {
-          x: { ticks: { color: cc.text }, grid: { display: false } },
-          y: { ticks: { color: cc.text }, grid: { color: cc.grid } }
+          x: { ticks: { color: cc.text, font: { size: 11 } }, grid: { display: false } },
+          y: { ticks: { color: cc.text, font: { size: 11 } }, grid: { color: cc.grid } }
         }
       };
 
@@ -644,20 +811,14 @@
         data: {
           labels: TREND_DAYS,
           datasets: [{
-            label: '两市成交额（万亿元）',
+            label: '两市成交额（万亿）',
             data: TREND_TURNOVER,
-            backgroundColor: TREND_TURNOVER.map(v => v >= 1.5 ? '#dc2626' : (v >= 1.3 ? '#f59e0b' : '#16a34a')),
-            borderRadius: 8,
-            maxBarThickness: 56
+            backgroundColor: TREND_TURNOVER.map(v => v >= 1.5 ? '#dc2626' : (v >= 1.3 ? '#f59e0b' : '#10b981')),
+            borderRadius: 6,
+            maxBarThickness: 48
           }]
         },
-        options: {
-          ...commonOpts,
-          scales: {
-            ...commonOpts.scales,
-            y: { ...commonOpts.scales.y, min: 1.0, max: 1.6 }
-          }
-        }
+        options: { ...commonOpts, scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 1.0, max: 1.6 } } }
       });
 
       charts.rates = new Chart(document.getElementById('chart-rates'), {
@@ -665,26 +826,11 @@
         data: {
           labels: TREND_DAYS,
           datasets: [
-            { label: '连板晋级率（%）', data: TREND_PROMO, borderColor: '#dc2626', backgroundColor: '#dc2626', tension: 0.3, borderWidth: 3, pointRadius: 5 },
-            { label: '财联社封板率（%）', data: TREND_SEAL, borderColor: '#2563eb', backgroundColor: '#2563eb', tension: 0.3, borderWidth: 2.5, pointRadius: 4, borderDash: [5, 4] }
+            { label: '连板晋级率（%）', data: TREND_PROMO, borderColor: '#dc2626', backgroundColor: '#dc2626', tension: 0.3, borderWidth: 2.5, pointRadius: 4 },
+            { label: '封板率（%）', data: TREND_SEAL, borderColor: '#2563eb', backgroundColor: '#2563eb', tension: 0.3, borderWidth: 2, pointRadius: 3, borderDash: [4, 4] }
           ]
         },
-        options: {
-          ...commonOpts,
-          scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 0, max: 100 } }
-        }
-      });
-
-      charts.limit = new Chart(document.getElementById('chart-limit'), {
-        type: 'bar',
-        data: {
-          labels: TREND_DAYS,
-          datasets: [
-            { label: '封死涨停（家）', data: TREND_UP_LIMIT, backgroundColor: '#ef4444', borderRadius: 6, maxBarThickness: 44 },
-            { label: '跌停（家）', data: TREND_DOWN_LIMIT, backgroundColor: '#16a34a', borderRadius: 6, maxBarThickness: 44 }
-          ]
-        },
-        options: commonOpts
+        options: { ...commonOpts, scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 0, max: 100 } } }
       });
 
       charts.sentiment = new Chart(document.getElementById('chart-sentiment'), {
@@ -695,17 +841,26 @@
             label: '情绪温度计（0–100）',
             data: TREND_SENTIMENT,
             borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245, 158, 11, 0.15)',
+            backgroundColor: 'rgba(245, 158, 11, 0.14)',
             fill: true,
             tension: 0.3,
-            borderWidth: 3,
-            pointRadius: 5
+            borderWidth: 2.5,
+            pointRadius: 4
           }]
         },
-        options: {
-          ...commonOpts,
-          scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 0, max: 100 } }
-        }
+        options: { ...commonOpts, scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 0, max: 100 } } }
+      });
+
+      charts.limit = new Chart(document.getElementById('chart-limit'), {
+        type: 'bar',
+        data: {
+          labels: TREND_DAYS,
+          datasets: [
+            { label: '封死涨停', data: TREND_UP_LIMIT, backgroundColor: '#ef4444', borderRadius: 6, maxBarThickness: 38 },
+            { label: '跌停', data: TREND_DOWN_LIMIT, backgroundColor: '#10b981', borderRadius: 6, maxBarThickness: 38 }
+          ]
+        },
+        options: commonOpts
       });
     }
 
@@ -732,34 +887,35 @@
       const remainCash = Math.max(0, capital - outlay);
 
       const cards = [
-        { label: '可买整数股数', val: shares > 0 ? `${shares} 股` : '不足 1 手', sub: `约 ${Math.floor(shares / 100)} 手（实际仓位 ${capital > 0 ? ((outlay / capital) * 100).toFixed(1) : '0.0'}%）`, cls: 'text-slate-900 dark:text-slate-100' },
-        { label: '实际占用 / 剩余现金', val: `¥${outlay.toFixed(0)}`, sub: `剩余 ¥${remainCash.toFixed(0)} 可挂逆回购`, cls: 'text-slate-900 dark:text-slate-100' },
+        { label: '可买整数股数', val: shares > 0 ? `${shares} 股` : '不足 1 手', sub: `${Math.floor(shares / 100)} 手 · 实占 ${capital > 0 ? ((outlay / capital) * 100).toFixed(1) : '0.0'}%`, cls: 'text-slate-900 dark:text-slate-100' },
+        { label: '占用 / 剩余现金', val: `¥${outlay.toFixed(0)}`, sub: `剩余 ¥${remainCash.toFixed(0)} 可挂逆回购`, cls: 'text-slate-900 dark:text-slate-100' },
         { label: '硬止损触发价', val: `¥${stopPrice.toFixed(2)}`, sub: `对应买入价 -${stopPct.toFixed(1)}%`, cls: 'text-emerald-600 dark:text-emerald-400' },
-        { label: '止损预估最大亏损', val: `-¥${maxLoss.toFixed(2)}`, sub: `占总本金 ${maxLossPctOfCap.toFixed(2)}%（含税费）`, cls: 'text-emerald-600 dark:text-emerald-400' },
-        { label: '往返税费损耗', val: `¥${totalFee.toFixed(2)}`, sub: `含双边佣金 + 卖出0.05%印花税`, cls: 'text-amber-600 dark:text-amber-400' },
-        { label: '最低保本涨幅', val: `+${breakevenPct.toFixed(2)}%`, sub: `卖出高于 ¥${(price * (1 + breakevenPct / 100)).toFixed(2)} 才回本`, cls: 'text-red-600 dark:text-red-400' }
+        { label: '预估最大亏损', val: `-¥${maxLoss.toFixed(2)}`, sub: `占总本金 ${maxLossPctOfCap.toFixed(2)}%（含税费）`, cls: 'text-emerald-600 dark:text-emerald-400' },
+        { label: '往返税费损耗', val: `¥${totalFee.toFixed(2)}`, sub: `双边佣金 + 0.05% 印花税`, cls: 'text-amber-600 dark:text-amber-400' },
+        { label: '最低保本涨幅', val: `+${breakevenPct.toFixed(2)}%`, sub: `卖价 > ¥${(price * (1 + breakevenPct / 100)).toFixed(2)} 回本`, cls: 'text-red-600 dark:text-red-400' }
       ];
 
       document.getElementById('calc-results').innerHTML = cards.map(c => `
-        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
-          <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">${c.label}</div>
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 tnum">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">${c.label}</div>
           <div class="text-base sm:text-xl font-bold mt-0.5 ${c.cls}">${c.val}</div>
-          <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${c.sub}</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${c.sub}</div>
         </div>
       `).join('');
     }
 
     // ================= EVENTS =================
     function switchTab(tabName) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.tab-btn, .mob-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
       document.getElementById('view-briefing').classList.toggle('hidden', tabName !== 'briefing');
       document.getElementById('view-trends').classList.toggle('hidden', tabName !== 'trends');
       document.getElementById('view-calc').classList.toggle('hidden', tabName !== 'calc');
       if (tabName === 'trends') renderCharts();
       if (tabName === 'calc') renderCalc();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    document.querySelectorAll('.tab-btn').forEach(btn => {
+    document.querySelectorAll('.tab-btn, .mob-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
@@ -782,15 +938,17 @@
       renderBriefing();
     });
 
+    document.getElementById('stock-search').addEventListener('input', (e) => {
+      stockSearchQuery = e.target.value || '';
+      renderBriefing();
+    });
+
     document.getElementById('sectors-container').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-pin]');
       if (!btn) return;
       const code = btn.dataset.pin;
-      if (pinnedStocks.includes(code)) {
-        pinnedStocks = pinnedStocks.filter(c => c !== code);
-      } else {
-        pinnedStocks.push(code);
-      }
+      if (pinnedStocks.includes(code)) pinnedStocks = pinnedStocks.filter(c => c !== code);
+      else pinnedStocks.push(code);
       savePins();
       renderBriefing();
     });
@@ -811,43 +969,59 @@
     document.querySelectorAll('.calc-preset').forEach(btn => {
       btn.addEventListener('click', () => {
         const p = btn.dataset.preset;
-        if (p === 'half') {
-          document.getElementById('calc-pos').value = 50;
-          document.getElementById('calc-stop').value = 4;
-        } else if (p === 'full') {
-          document.getElementById('calc-pos').value = 90;
-          document.getElementById('calc-stop').value = 3;
-        } else if (p === 'cold') {
-          document.getElementById('calc-pos').value = 30;
-          document.getElementById('calc-stop').value = 3;
-        }
+        document.getElementById('calc-pos').value = p === 'full' ? 90 : (p === 'cold' ? 30 : 50);
+        document.getElementById('calc-stop').value = p === 'half' ? 4 : 3;
         renderCalc();
       });
     });
 
-    // Init (load data.json dynamically)
+    function applyPayload(payload, statusLabel) {
+      DAILY_DATA = payload.daily || {};
+      UPDATED_AT = payload.updated_at || '';
+      const keysDesc = Object.keys(DAILY_DATA).sort().reverse();
+      if (keysDesc.length === 0) return false;
+      if (!currentDate || !DAILY_DATA[currentDate]) currentDate = keysDesc[0];
+      rebuildDerivedSeries();
+      populateDateSelect();
+      renderBriefing();
+      if (UPDATED_AT) {
+        document.getElementById('footer-updated').textContent = `${statusLabel}：${UPDATED_AT}`;
+      }
+      return true;
+    }
+
     async function initApp() {
       document.getElementById('theme-toggle').textContent = document.documentElement.classList.contains('dark') ? '浅色' : '深色';
       renderCalc();
+
+      // 1. Instant boot from local cache if available
+      let usedCache = false;
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (raw) {
+          usedCache = applyPayload(JSON.parse(raw), '本地缓存');
+          if (usedCache) setLiveDot('cache', '已从缓存秒开，正在后台核对最新数据');
+        }
+      } catch (e) {}
+
+      // 2. Background fresh fetch
       try {
         const res = await fetch('./data.json?v=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const payload = await res.json();
-        DAILY_DATA = payload.daily || {};
-        UPDATED_AT = payload.updated_at || '';
-        const keysDesc = Object.keys(DAILY_DATA).sort().reverse();
-        if (keysDesc.length === 0) throw new Error('data.json 为空');
-        currentDate = keysDesc[0];
-        rebuildDerivedSeries();
-        populateDateSelect();
-        renderBriefing();
-        if (UPDATED_AT) {
-          document.getElementById('footer-updated').textContent = `最近自动更新：${UPDATED_AT}（东方财富/akshare 公开数据）`;
-        }
+        if (!applyPayload(payload, '最近自动更新')) throw new Error('data.json 为空');
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
+        setLiveDot('live', '已同步最新 data.json');
       } catch (err) {
-        document.getElementById('header-subtitle').textContent = '数据加载提示：请通过 GitHub Pages 或本地 HTTP 服务访问';
-        document.getElementById('c1-verdict-box').innerHTML =
-          '未能读取 <code>./data.json</code>（' + err.message + '）。如果是在电脑上直接双击打开，请部署到 GitHub Pages 后通过网址访问。';
+        if (!usedCache) {
+          setLiveDot('err', '未能加载 data.json');
+          document.getElementById('header-subtitle').textContent = '请通过 GitHub Pages 网址访问以自动读取 data.json';
+          document.getElementById('skeleton-loader').innerHTML = `
+            <div class="rounded-2xl bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 soft-card">
+              未能读取 <code>./data.json</code>（${err.message}）。请部署到 GitHub Pages 后打开网址使用。
+            </div>
+          `;
+        }
       }
     }
     initApp();
