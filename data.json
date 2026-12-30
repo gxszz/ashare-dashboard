@@ -1,42 +1,67 @@
 {
-  "updated_at": "2026-12-29 23:09:35 CST",
+  "updated_at": "2026-12-29 21:00:00 CST",
   "daily": {
     "2026-12-29": {
       "label": "2026-12-29（周二）",
       "nextLabel": "2026-12-30（周三）",
-      "cycle": "冰点退潮 · 强分歧防守期",
-      "cycleTone": "green",
-      "indices": [],
+      "cycle": "地量修复 · 双主线共振回暖",
+      "cycleTone": "amber",
+      "indices": [
+        {
+          "name": "上证指数",
+          "val": "3562.50",
+          "chg": "+0.25%",
+          "up": true
+        },
+        {
+          "name": "深证成指",
+          "val": "10317.81",
+          "chg": "+0.42%",
+          "up": true
+        },
+        {
+          "name": "创业板指",
+          "val": "小幅收涨",
+          "chg": "+0.23%",
+          "up": true
+        },
+        {
+          "name": "科创50",
+          "val": "震荡企稳",
+          "chg": "+0.38%",
+          "up": true
+        }
+      ],
       "kpis": [
         {
           "label": "两市成交额",
-          "val": "--",
-          "sub": "沪深两市成交额",
+          "val": "1.16 万亿",
+          "sub": "较上日放量 299 亿元（地量区）",
           "tone": "amber"
         },
         {
           "label": "全市场涨跌",
-          "val": "--",
-          "sub": "实时数据",
+          "val": "3472 / 1954",
+          "sub": "上涨占比 62.27%",
           "tone": "up"
         },
         {
           "label": "涨停 / 跌停",
-          "val": "60 / 15 家",
-          "sub": "不含 ST 及退市股",
+          "val": "69 / 30 家",
+          "sub": "财联社口径 60 股涨停",
           "tone": "up"
         },
         {
           "label": "炸板 / 封板率",
-          "val": "15家 / 80.0%",
-          "sub": "东方财富涨停/炸板池口径",
+          "val": "15家 / 80%",
+          "sub": "证券时报整体封板率 76.67%",
           "tone": "up"
         },
         {
           "label": "连板最高标",
           "val": "4 连板",
-          "sub": "天融信 (4连板)",
-          "tone": "up"
+          "sub": "天融信（10天6板）",
+          "tone": "amber"
         },
         {
           "label": "连板晋级率",
@@ -45,135 +70,224 @@
           "tone": "down"
         }
       ],
-      "verdict": "自动更新数据：沪深成交额 <strong>0.00 万亿</strong>（沪深两市成交额），涨停 <strong>60</strong> 家 / 跌停 <strong>15</strong> 家，封板率 <strong>80.0%</strong>，连板晋级率 <strong>16.67%</strong>。",
+      "verdict": "跌停家数较昨日腰斩至 30 家，封板率飙升至 <strong>80%</strong>，网络安全与机器人双线共振；但成交额仍在 <strong>1.16 万亿</strong> 地量区、晋级率仅 16.67%，适合半仓试错前排核心。",
       "sectors": [
         {
-          "id": "sec-0",
-          "name": "汽车零部（7只涨停）",
-          "tag": "活跃前排",
+          "id": "cyber",
+          "name": "网络安全 / 量子科技",
+          "tag": "全面爆发",
           "tone": "red",
-          "catalyst": "自动统计当日涨停家数居前行业，消息催化可结合盘后新闻复盘确认。",
-          "stocks": [
-            {
-              "code": "002708",
-              "name": "光洋股份",
-              "status": "首板涨停 30.38元",
-              "desc": "换手 9.3%，板块涨停梯队前排观察"
-            },
-            {
-              "code": "002553",
-              "name": "南方精工",
-              "status": "首板涨停 16.41元",
-              "desc": "换手 19.4%，板块涨停梯队前排观察"
-            },
-            {
-              "code": "603926",
-              "name": "铁流股份",
-              "status": "首板涨停 31.71元",
-              "desc": "换手 10.9%，板块涨停梯队前排观察"
-            },
-            {
-              "code": "002048",
-              "name": "宁波华翔",
-              "status": "首板涨停 21.31元",
-              "desc": "换手 4.7%，板块涨停梯队前排观察"
-            }
-          ]
-        },
-        {
-          "id": "sec-1",
-          "name": "软件开发（7只涨停）",
-          "tag": "轮动分支",
-          "tone": "blue",
-          "catalyst": "自动统计当日涨停家数居前行业，消息催化可结合盘后新闻复盘确认。",
+          "catalyst": "计算机 18 股涨停居首；盘后公安部刑侦局通报银企直联遭 AI 攻击。",
           "stocks": [
             {
               "code": "002212",
               "name": "天融信",
-              "status": "4连板 10.25元",
-              "desc": "换手 19.8%，板块涨停梯队前排观察"
-            },
-            {
-              "code": "688561",
-              "name": "奇安信-U",
-              "status": "首板涨停 37.62元",
-              "desc": "换手 9.6%，板块涨停梯队前排观察"
+              "status": "10天6板 / 4连板",
+              "desc": "收盘封单 3.48 亿元居全场第一"
             },
             {
               "code": "002439",
               "name": "启明星辰",
-              "status": "首板涨停 19.36元",
-              "desc": "换手 11.9%，板块涨停梯队前排观察"
+              "status": "7天3板",
+              "desc": "收盘封单 2.51 亿元居全场第二"
             },
             {
-              "code": "003029",
-              "name": "吉大正元",
-              "status": "首板涨停 25.96元",
-              "desc": "换手 20.1%，板块涨停梯队前排观察"
+              "code": "000066",
+              "name": "中国长城",
+              "status": "容量核心",
+              "desc": "获当日龙虎榜机构净买入第三"
             }
           ]
         },
         {
-          "id": "sec-2",
-          "name": "计算机设（5只涨停）",
-          "tag": "轮动分支",
-          "tone": "purple",
-          "catalyst": "自动统计当日涨停家数居前行业，消息催化可结合盘后新闻复盘确认。",
+          "id": "robot",
+          "name": "机器人 / 工业母机",
+          "tag": "强反弹梯队",
+          "tone": "blue",
+          "catalyst": "机械设备 8 股、汽车 7 股涨停，机构资金明显回流。",
           "stocks": [
             {
-              "code": "000066",
-              "name": "中国长城",
-              "status": "首板涨停 13.32元",
-              "desc": "换手 6.4%，板块涨停梯队前排观察"
+              "code": "000837",
+              "name": "秦川机床",
+              "status": "4天3板",
+              "desc": "获今日龙虎榜机构净买入第一"
             },
             {
-              "code": "603496",
-              "name": "恒为科技",
-              "status": "首板涨停 21.29元",
-              "desc": "换手 5.4%，板块涨停梯队前排观察"
-            },
-            {
-              "code": "003004",
-              "name": "声迅股份",
-              "status": "首板涨停 41.05元",
-              "desc": "换手 7.7%，板块涨停梯队前排观察"
-            },
-            {
-              "code": "002912",
-              "name": "中新赛克",
-              "status": "首板涨停 25.85元",
-              "desc": "换手 2.4%，板块涨停梯队前排观察"
+              "code": "603926",
+              "name": "铁流股份",
+              "status": "11天5板",
+              "desc": "机器人趋势高标活口"
             }
           ]
         }
       ],
       "strategy": {
-        "mode": "强制空仓 · 挂 1 天期国债逆回购",
-        "position": "0%（空仓防守）",
-        "posTone": "green",
-        "reason": "封板率 80.0%、晋级率 16.67%、跌停 15 家 vs 涨停 60 家，满足退潮/冰点防守条件。今日无合格趋势低吸或高位分歧转一致买点，勿做随手单。",
+        "mode": "趋势低吸主线中军 / 高位分歧转一致",
+        "position": "半仓以内（≤50%）",
+        "posTone": "amber",
+        "reason": "封板率 80% + 机构净买 1.25 亿 + 网安强催化，但总成交额仍压在 1.16 万亿，严控半仓试错，早盘闷杀即回空仓。",
         "anchors": [
           {
-            "role": "仅作观察（不买）",
-            "name": "天融信（002212）",
-            "badge": "4连板 · 温度计",
-            "trigger": "只盯盘面是否出现跌停骤降至 15 家以内 + 封板率回到 65% 以上",
-            "abort": "不满足修复信号前全程空仓，严禁抄底做随手单"
+            "role": "首选锚点（高位分歧转一致）",
+            "name": "秦川机床（000837）",
+            "badge": "4天3板 · 机构买一",
+            "trigger": "竞价高开 2%–5% 放量 + 9:45 前稳站分时均线",
+            "abort": "低开/平开 <1%、高开 >7%、或破 0 轴拉不回"
+          },
+          {
+            "role": "备选锚点（趋势战法）",
+            "name": "中国长城（000066）",
+            "badge": "网安信创中军",
+            "trigger": "前排天融信/启明星辰不闷杀 + 早盘分歧回踩 5日线/均线低吸",
+            "abort": "前排大低开或全天压在均线下方横盘"
           }
         ],
         "checklist": [
-          "主线板块早盘竞价前排无批量大低开闷杀",
-          "目标锚点竞价高开 2%–5% 且明显放量（趋势锚点看均线回踩承接）",
-          "9:45 前稳站分时均价线上方，已设定 -3% ~ -4% 硬止损"
+          "网安/机器人前排早盘竞价无批量大低开闷杀",
+          "目标锚点竞价高开 2%–5% 放量（趋势锚点看均线承接）",
+          "9:45 前稳站分时均线上方，已设 -3% ~ -4% 硬止损"
         ]
       },
       "raw": {
-        "turnover_wan": 0.0,
+        "turnover_wan": 1.16,
         "promo_rate": 16.67,
-        "seal_rate": 80.0,
-        "up_limit": 60,
-        "down_limit": 15,
-        "lb_count": 7
+        "seal_rate": 80,
+        "up_limit": 69,
+        "down_limit": 30,
+        "lb_count": 7,
+        "sentiment_score": 53
+      },
+      "sentiment": {
+        "score": 53,
+        "label": "中性 / 弱修复",
+        "tone": "amber",
+        "breakdown": [
+          {
+            "name": "量能",
+            "score": 4.7,
+            "max": 20
+          },
+          {
+            "name": "涨跌停比",
+            "score": 17.4,
+            "max": 25
+          },
+          {
+            "name": "封板率",
+            "score": 16.0,
+            "max": 20
+          },
+          {
+            "name": "晋级率",
+            "score": 5.6,
+            "max": 20
+          },
+          {
+            "name": "高度",
+            "score": 9.0,
+            "max": 15
+          }
+        ]
+      },
+      "ai_mode": false,
+      "ladder": [
+        {
+          "tier": "4板及以上",
+          "count": 1,
+          "items": [
+            {
+              "name": "天融信",
+              "code": "002212",
+              "board": "4板",
+              "tag": "量子/网安 (10天6板)",
+              "turn": "封单3.48亿"
+            }
+          ]
+        },
+        {
+          "tier": "2连板",
+          "count": 5,
+          "items": [
+            {
+              "name": "兰石重装",
+              "code": "603169",
+              "board": "2板",
+              "tag": "核电",
+              "turn": "--"
+            },
+            {
+              "name": "欣贺股份",
+              "code": "003016",
+              "board": "2板",
+              "tag": "服装",
+              "turn": "封单2.43亿"
+            },
+            {
+              "name": "通鼎互联",
+              "code": "002491",
+              "board": "2板",
+              "tag": "光通信",
+              "turn": "--"
+            },
+            {
+              "name": "日发精机",
+              "code": "002520",
+              "board": "2板",
+              "tag": "工业母机",
+              "turn": "--"
+            },
+            {
+              "name": "天地源",
+              "code": "600665",
+              "board": "2板",
+              "tag": "地产",
+              "turn": "--"
+            }
+          ]
+        }
+      ],
+      "lhb_inst": {
+        "net_total_wan": 12491.2,
+        "buy": [
+          {
+            "code": "000837",
+            "name": "秦川机床",
+            "net_wan": null,
+            "note": "机构净买第一"
+          },
+          {
+            "code": "002045",
+            "name": "国光电器",
+            "net_wan": null,
+            "note": "机构净买第二"
+          },
+          {
+            "code": "000066",
+            "name": "中国长城",
+            "net_wan": null,
+            "note": "机构净买第三"
+          }
+        ],
+        "sell": [
+          {
+            "code": "688561",
+            "name": "奇安信",
+            "net_wan": null,
+            "note": "机构净卖第一"
+          },
+          {
+            "code": "002104",
+            "name": "恒宝股份",
+            "net_wan": null,
+            "note": "机构净卖第二"
+          },
+          {
+            "code": "000893",
+            "name": "亚钾国际",
+            "net_wan": null,
+            "note": "机构净卖第三"
+          }
+        ]
       }
     },
     "2026-12-28": {
@@ -316,7 +430,134 @@
         "seal_rate": 73,
         "up_limit": 53,
         "down_limit": 61,
-        "lb_count": 6
+        "lb_count": 6,
+        "sentiment_score": 39
+      },
+      "sentiment": {
+        "score": 39,
+        "label": "偏冷 / 冰点防守",
+        "tone": "green",
+        "breakdown": [
+          {
+            "name": "量能",
+            "score": 3.6,
+            "max": 20
+          },
+          {
+            "name": "涨跌停比",
+            "score": 11.6,
+            "max": 25
+          },
+          {
+            "name": "封板率",
+            "score": 13.2,
+            "max": 20
+          },
+          {
+            "name": "晋级率",
+            "score": 4.8,
+            "max": 20
+          },
+          {
+            "name": "高度",
+            "score": 6.0,
+            "max": 15
+          }
+        ]
+      },
+      "ai_mode": false,
+      "ladder": [
+        {
+          "tier": "3连板",
+          "count": 1,
+          "items": [
+            {
+              "name": "天融信",
+              "code": "002212",
+              "board": "3板",
+              "tag": "量子/网安 (9天5板)",
+              "turn": "封单2.36亿"
+            }
+          ]
+        },
+        {
+          "tier": "2连板",
+          "count": 5,
+          "items": [
+            {
+              "name": "浙江东方",
+              "code": "600120",
+              "board": "2板",
+              "tag": "量子/金控",
+              "turn": "封单2.12亿"
+            },
+            {
+              "name": "榕基软件",
+              "code": "002474",
+              "board": "2板",
+              "tag": "网安",
+              "turn": "--"
+            },
+            {
+              "name": "安妮股份",
+              "code": "002235",
+              "board": "2板",
+              "tag": "网安",
+              "turn": "--"
+            },
+            {
+              "name": "华宏科技",
+              "code": "002645",
+              "board": "2板",
+              "tag": "稀土",
+              "turn": "--"
+            },
+            {
+              "name": "梅雁吉祥",
+              "code": "600868",
+              "board": "2板",
+              "tag": "电力",
+              "turn": "--"
+            }
+          ]
+        }
+      ],
+      "lhb_inst": {
+        "net_total_wan": null,
+        "buy": [
+          {
+            "code": "002583",
+            "name": "海能达",
+            "net_wan": 13700.0
+          },
+          {
+            "code": "301419",
+            "name": "尚水智能",
+            "net_wan": 6573.0
+          },
+          {
+            "code": "688257",
+            "name": "新锐股份",
+            "net_wan": 4622.0
+          }
+        ],
+        "sell": [
+          {
+            "code": "002821",
+            "name": "凯莱英",
+            "net_wan": -7743.0
+          },
+          {
+            "code": "603906",
+            "name": "龙蟠科技",
+            "net_wan": -5557.0
+          },
+          {
+            "code": "002045",
+            "name": "国光电器",
+            "net_wan": -4265.0
+          }
+        ]
       }
     },
     "2026-12-25": {
@@ -438,7 +679,47 @@
         "seal_rate": 56.86,
         "up_limit": 29,
         "down_limit": 94,
-        "lb_count": 7
+        "lb_count": 7,
+        "sentiment_score": 42
+      },
+      "sentiment": {
+        "score": 42,
+        "label": "偏冷 / 冰点防守",
+        "tone": "green",
+        "breakdown": [
+          {
+            "name": "量能",
+            "score": 7.8,
+            "max": 20
+          },
+          {
+            "name": "涨跌停比",
+            "score": 5.9,
+            "max": 25
+          },
+          {
+            "name": "封板率",
+            "score": 6.7,
+            "max": 20
+          },
+          {
+            "name": "晋级率",
+            "score": 12.5,
+            "max": 20
+          },
+          {
+            "name": "高度",
+            "score": 9.0,
+            "max": 15
+          }
+        ]
+      },
+      "ai_mode": false,
+      "ladder": [],
+      "lhb_inst": {
+        "buy": [],
+        "sell": [],
+        "net_total_wan": null
       }
     },
     "2026-12-24": {
@@ -560,7 +841,47 @@
         "seal_rate": 73,
         "up_limit": 65,
         "down_limit": 31,
-        "lb_count": 8
+        "lb_count": 8,
+        "sentiment_score": 49
+      },
+      "sentiment": {
+        "score": 49,
+        "label": "偏冷 / 冰点防守",
+        "tone": "green",
+        "breakdown": [
+          {
+            "name": "量能",
+            "score": 6.4,
+            "max": 20
+          },
+          {
+            "name": "涨跌停比",
+            "score": 16.9,
+            "max": 25
+          },
+          {
+            "name": "封板率",
+            "score": 13.2,
+            "max": 20
+          },
+          {
+            "name": "晋级率",
+            "score": 6.7,
+            "max": 20
+          },
+          {
+            "name": "高度",
+            "score": 6.0,
+            "max": 15
+          }
+        ]
+      },
+      "ai_mode": false,
+      "ladder": [],
+      "lhb_inst": {
+        "buy": [],
+        "sell": [],
+        "net_total_wan": null
       }
     },
     "2026-12-23": {
@@ -676,7 +997,47 @@
         "seal_rate": 64,
         "up_limit": 35,
         "down_limit": 35,
-        "lb_count": 5
+        "lb_count": 5,
+        "sentiment_score": 49
+      },
+      "sentiment": {
+        "score": 49,
+        "label": "偏冷 / 冰点防守",
+        "tone": "green",
+        "breakdown": [
+          {
+            "name": "量能",
+            "score": 11.4,
+            "max": 20
+          },
+          {
+            "name": "涨跌停比",
+            "score": 12.5,
+            "max": 25
+          },
+          {
+            "name": "封板率",
+            "score": 9.6,
+            "max": 20
+          },
+          {
+            "name": "晋级率",
+            "score": 3.0,
+            "max": 20
+          },
+          {
+            "name": "高度",
+            "score": 12.0,
+            "max": 15
+          }
+        ]
+      },
+      "ai_mode": false,
+      "ladder": [],
+      "lhb_inst": {
+        "buy": [],
+        "sell": [],
+        "net_total_wan": null
       }
     },
     "2026-12-22": {
@@ -792,7 +1153,47 @@
         "seal_rate": 53,
         "up_limit": 36,
         "down_limit": 29,
-        "lb_count": 11
+        "lb_count": 11,
+        "sentiment_score": 52
+      },
+      "sentiment": {
+        "score": 52,
+        "label": "中性 / 弱修复",
+        "tone": "amber",
+        "breakdown": [
+          {
+            "name": "量能",
+            "score": 16.8,
+            "max": 20
+          },
+          {
+            "name": "涨跌停比",
+            "score": 13.8,
+            "max": 25
+          },
+          {
+            "name": "封板率",
+            "score": 5.2,
+            "max": 20
+          },
+          {
+            "name": "晋级率",
+            "score": 7.4,
+            "max": 20
+          },
+          {
+            "name": "高度",
+            "score": 9.0,
+            "max": 15
+          }
+        ]
+      },
+      "ai_mode": false,
+      "ladder": [],
+      "lhb_inst": {
+        "buy": [],
+        "sell": [],
+        "net_total_wan": null
       }
     },
     "2026-12-21": {
@@ -914,7 +1315,47 @@
         "seal_rate": 74,
         "up_limit": 92,
         "down_limit": 19,
-        "lb_count": 9
+        "lb_count": 9,
+        "sentiment_score": 77
+      },
+      "sentiment": {
+        "score": 77,
+        "label": "偏热 / 强修复",
+        "tone": "red",
+        "breakdown": [
+          {
+            "name": "量能",
+            "score": 13.7,
+            "max": 20
+          },
+          {
+            "name": "涨跌停比",
+            "score": 20.7,
+            "max": 25
+          },
+          {
+            "name": "封板率",
+            "score": 13.6,
+            "max": 20
+          },
+          {
+            "name": "晋级率",
+            "score": 20.0,
+            "max": 20
+          },
+          {
+            "name": "高度",
+            "score": 9.0,
+            "max": 15
+          }
+        ]
+      },
+      "ai_mode": false,
+      "ladder": [],
+      "lhb_inst": {
+        "buy": [],
+        "sell": [],
+        "net_total_wan": null
       }
     }
   }

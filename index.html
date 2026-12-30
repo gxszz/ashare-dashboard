@@ -79,6 +79,30 @@
     <!-- ==================== TAB 1: BRIEFING ==================== -->
     <section id="view-briefing" class="space-y-5">
 
+      <!-- Sentiment Thermometer (0-100) -->
+      <div id="thermometer-card" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div class="flex items-center gap-3">
+            <div id="thermo-score-box" class="w-16 h-16 rounded-2xl flex flex-col items-center justify-center font-bold shrink-0 bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+              <span id="thermo-score" class="text-2xl leading-none">--</span>
+              <span class="text-[10px] opacity-80 mt-0.5">/ 100</span>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base sm:text-lg font-bold">情绪温度计</h2>
+                <span id="thermo-label" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">加载中</span>
+                <span id="ai-mode-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">规则模式</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">综合量能、涨跌停比、封板率、晋级率与高度（&lt;50 偏冷防守 / 50–69 弱修复 / ≥70 偏热强修复）</p>
+            </div>
+          </div>
+        </div>
+        <div class="relative w-full h-3 rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500 overflow-visible mb-3">
+          <div id="thermo-needle" class="absolute -top-1.5 w-3.5 h-6 rounded-full bg-slate-900 dark:bg-white border-2 border-white dark:border-slate-900 shadow transition-all duration-300" style="left: 50%; transform: translateX(-50%);"></div>
+        </div>
+        <div id="thermo-breakdown" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+      </div>
+
       <!-- Card 1: Market Sentiment -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -114,6 +138,25 @@
 
         <!-- Sectors Container -->
         <div id="sectors-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- Ladder & Institutional Dragon-Tiger -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-base font-bold">连板天梯</h2>
+            <span class="text-xs text-slate-500 dark:text-slate-400">高标梯队与断板观察</span>
+          </div>
+          <div id="ladder-container" class="space-y-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">暂无天梯明细</div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-base font-bold">机构龙虎榜 Top 5</h2>
+            <span id="lhb-total-badge" class="text-xs font-semibold text-slate-500 dark:text-slate-400">资金动向</span>
+          </div>
+          <div id="lhb-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">暂无机构龙虎榜数据</div>
+        </div>
       </div>
 
       <!-- Card 3: Single-Stock Dynamic Strategy -->
@@ -156,6 +199,14 @@
           <div class="relative h-72">
             <canvas id="chart-rates"></canvas>
           </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+        <h2 class="text-sm sm:text-base font-bold mb-1">情绪温度计走势（0–100 分）</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">低于 50 偏冰点防守，高于 70 偏情绪主升/强修复</p>
+        <div class="relative h-72">
+          <canvas id="chart-sentiment"></canvas>
         </div>
       </div>
 
@@ -275,6 +326,7 @@
     let TREND_SEAL = [];
     let TREND_UP_LIMIT = [];
     let TREND_DOWN_LIMIT = [];
+    let TREND_SENTIMENT = [];
 
     function rebuildDerivedSeries() {
       const sortedAsc = Object.keys(DAILY_DATA).sort().slice(-14); // 图表最多展示最近 14 个交易日
@@ -284,6 +336,7 @@
       TREND_SEAL = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.seal_rate) || 0);
       TREND_UP_LIMIT = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.up_limit) || 0);
       TREND_DOWN_LIMIT = sortedAsc.map(k => (DAILY_DATA[k].raw && DAILY_DATA[k].raw.down_limit) || 0);
+      TREND_SENTIMENT = sortedAsc.map(k => (DAILY_DATA[k].sentiment && DAILY_DATA[k].sentiment.score) ?? (DAILY_DATA[k].raw && DAILY_DATA[k].raw.sentiment_score) ?? 50);
     }
 
     function populateDateSelect() {
@@ -332,6 +385,29 @@
     function renderBriefing() {
       const d = DAILY_DATA[currentDate];
       document.getElementById('header-subtitle').textContent = `复盘日：${d.label} · 10cm 主板单吊模式`;
+
+      // Sentiment Thermometer
+      const sent = d.sentiment || { score: 50, label: '中性', tone: 'amber', breakdown: [] };
+      document.getElementById('thermo-score').textContent = sent.score;
+      document.getElementById('thermo-score-box').className = `w-16 h-16 rounded-2xl flex flex-col items-center justify-center font-bold shrink-0 ${toneBadgeClass(sent.tone)}`;
+      const tLabel = document.getElementById('thermo-label');
+      tLabel.textContent = sent.label;
+      tLabel.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${toneBadgeClass(sent.tone)}`;
+      document.getElementById('thermo-needle').style.left = `${Math.max(2, Math.min(98, sent.score))}%`;
+      const aiBadge = document.getElementById('ai-mode-badge');
+      if (d.ai_mode) {
+        aiBadge.textContent = 'AI 催化已启用';
+        aiBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300';
+      } else {
+        aiBadge.textContent = '规则模式（可配 LLM_API_KEY）';
+        aiBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+      }
+      document.getElementById('thermo-breakdown').innerHTML = (sent.breakdown || []).map(b => `
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 px-2.5 py-1.5 flex items-center justify-between text-xs">
+          <span class="text-slate-500 dark:text-slate-400">${b.name}</span>
+          <span class="font-bold text-slate-800 dark:text-slate-100">${b.score}<span class="text-[10px] font-normal text-slate-400">/${b.max}</span></span>
+        </div>
+      `).join('');
       document.getElementById('c1-date-note').textContent = `统计口径：财联社 / 证券时报·数据宝（${d.label}收盘）`;
       const cycleBadge = document.getElementById('c1-cycle-badge');
       cycleBadge.textContent = d.cycle;
@@ -422,6 +498,63 @@
             </div>
           </div>
         `).join('');
+      }
+
+      // Ladder
+      const ladder = d.ladder || [];
+      const lc = document.getElementById('ladder-container');
+      if (ladder.length === 0) {
+        lc.innerHTML = '<div class="text-center py-6 text-xs text-slate-400">当日暂无连板天梯明细（自动更新后将展示 4板+/3板/2板）</div>';
+      } else {
+        lc.innerHTML = ladder.map(tier => `
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-red-600 dark:text-red-400">${tier.tier}</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">${tier.count} 只</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${(tier.items || []).map(it => `
+                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                  <strong class="text-slate-900 dark:text-slate-100">${it.name}</strong>
+                  <span class="text-slate-400 font-mono text-[11px]">${it.code}</span>
+                  ${it.tag ? `<span class="text-[10px] text-slate-500 dark:text-slate-400">${it.tag}</span>` : ''}
+                </span>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Institutional Dragon-Tiger
+      const lhb = d.lhb_inst || { buy: [], sell: [], net_total_wan: null };
+      const lhbTotalBadge = document.getElementById('lhb-total-badge');
+      if (typeof lhb.net_total_wan === 'number') {
+        const yi = (lhb.net_total_wan / 10000).toFixed(2);
+        lhbTotalBadge.textContent = `合计 ${lhb.net_total_wan >= 0 ? '净买' : '净卖'} ${Math.abs(yi)} 亿元`;
+        lhbTotalBadge.className = `text-xs font-bold ${lhb.net_total_wan >= 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`;
+      } else {
+        lhbTotalBadge.textContent = '机构买卖前排';
+        lhbTotalBadge.className = 'text-xs font-semibold text-slate-500 dark:text-slate-400';
+      }
+      const lhbEl = document.getElementById('lhb-container');
+      if ((!lhb.buy || lhb.buy.length === 0) && (!lhb.sell || lhb.sell.length === 0)) {
+        lhbEl.innerHTML = '<div class="col-span-full text-center py-6 text-xs text-slate-400">当日暂无机构龙虎榜明细（GitHub Actions 运行时自动抓取）</div>';
+      } else {
+        const fmtNet = (it) => it.note ? it.note : (typeof it.net_wan === 'number' ? `${it.net_wan >= 0 ? '+' : ''}${(it.net_wan / 10000).toFixed(2)}亿` : '--');
+        lhbEl.innerHTML = `
+          <div class="rounded-xl border border-red-200/70 dark:border-red-900/40 bg-red-50/40 dark:bg-red-950/20 p-3">
+            <div class="text-xs font-bold text-red-600 dark:text-red-400 mb-2">机构净买入</div>
+            <ul class="space-y-1.5">
+              ${(lhb.buy || []).map(it => `<li class="flex items-center justify-between gap-2 text-xs"><span><strong>${it.name}</strong> <span class="text-slate-400 font-mono text-[11px]">${it.code}</span></span><span class="font-bold text-red-600 dark:text-red-400 shrink-0">${fmtNet(it)}</span></li>`).join('')}
+            </ul>
+          </div>
+          <div class="rounded-xl border border-emerald-200/70 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20 p-3">
+            <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-2">机构净卖出</div>
+            <ul class="space-y-1.5">
+              ${(lhb.sell || []).map(it => `<li class="flex items-center justify-between gap-2 text-xs"><span><strong>${it.name}</strong> <span class="text-slate-400 font-mono text-[11px]">${it.code}</span></span><span class="font-bold text-emerald-600 dark:text-emerald-400 shrink-0">${fmtNet(it)}</span></li>`).join('')}
+            </ul>
+          </div>
+        `;
       }
 
       // Card 3
@@ -552,6 +685,27 @@
           ]
         },
         options: commonOpts
+      });
+
+      charts.sentiment = new Chart(document.getElementById('chart-sentiment'), {
+        type: 'line',
+        data: {
+          labels: TREND_DAYS,
+          datasets: [{
+            label: '情绪温度计（0–100）',
+            data: TREND_SENTIMENT,
+            borderColor: '#f59e0b',
+            backgroundColor: 'rgba(245, 158, 11, 0.15)',
+            fill: true,
+            tension: 0.3,
+            borderWidth: 3,
+            pointRadius: 5
+          }]
+        },
+        options: {
+          ...commonOpts,
+          scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 0, max: 100 } }
+        }
       });
     }
 
